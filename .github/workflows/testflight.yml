@@ -126,18 +126,10 @@ jobs:
           set +e
           ARCHIVE="$RUNNER_TEMP/KisiselEnflasyon.xcarchive"
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
-          if [ "$DRY_RUN" = "true" ]; then
-            SIGNING=(CODE_SIGNING_ALLOWED=NO)
-          else
-            SIGNING=(
-              -allowProvisioningUpdates
-              -authenticationKeyPath "$KEY_PATH"
-              -authenticationKeyID "$KEY_ID"
-              -authenticationKeyIssuerID "$ISSUER_ID"
-              DEVELOPMENT_TEAM="$TEAM_ID"
-              CODE_SIGN_STYLE=Automatic
-            )
-          fi
+          # Arşiv imzasız alınır; App Store imzası dışa aktarma adımında bulut sertifikasıyla atılır.
+          # (Geliştirme imzası kayıtlı bir cihaz ister, TestFlight için gerekmez.)
+          SIGNING=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
+          if [ -n "${TEAM_ID:-}" ]; then SIGNING+=(DEVELOPMENT_TEAM="$TEAM_ID"); fi
           xcodebuild archive \
             -scheme "$SCHEME" \
             -destination 'generic/platform=iOS' \
