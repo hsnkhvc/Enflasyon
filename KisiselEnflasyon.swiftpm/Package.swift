@@ -19,7 +19,7 @@ let package = Package(
             teamIdentifier: "",
             displayVersion: "1.0",
             bundleVersion: "1",
-            appIcon: .placeholder(icon: .chart),
+            appIcon: .placeholder(icon: .calculator),
             accentColor: .presetColor(.indigo),
             supportedDeviceFamilies: [
                 .pad,
