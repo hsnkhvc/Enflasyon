@@ -22,7 +22,8 @@ import urllib.error
 import urllib.request
 
 API = "https://api.appstoreconnect.apple.com/v1"
-PROFILE_PREFIX = "CI AppStore "
+PROFILE_PREFIX = "CI-AppStore-"
+OLD_PREFIXES = ("CI AppStore ",)
 
 
 def b64url(data: bytes) -> str:
@@ -85,7 +86,7 @@ def cleanup(client: Client):
     removed = 0
     cert_ids = set()
     for p in profiles.get("data", []):
-        if not p["attributes"]["name"].startswith(PROFILE_PREFIX):
+        if not p["attributes"]["name"].startswith((PROFILE_PREFIX,) + OLD_PREFIXES):
             continue
         for c in p.get("relationships", {}).get("certificates", {}).get("data", []) or []:
             cert_ids.add(c["id"])
