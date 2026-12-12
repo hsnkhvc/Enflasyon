@@ -16,6 +16,8 @@ jobs:
 
   ios-build:
     name: iOS derlemesi (macOS)
+    # macOS dakikaları özel depoda 10 kat sayılır: yalnızca PR'larda ve elle başlatıldığında çalışır.
+    if: github.event_name != 'push'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
