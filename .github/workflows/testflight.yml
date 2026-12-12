@@ -209,14 +209,21 @@ jobs:
           cp "$SIGN_DIR/app.mobileprovision" "$APP/embedded.mobileprovision"
           security cms -D -i "$SIGN_DIR/app.mobileprovision" > "$SIGN_DIR/profile.plist"
           /usr/libexec/PlistBuddy -x -c "Print :Entitlements" "$SIGN_DIR/profile.plist" > "$SIGN_DIR/entitlements.plist"
-          # Önce iç içe çerçeve/kütüphaneler, sonra uygulama.
-          find "$APP" -mindepth 1 \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -print0 2>/dev/null |
-            while IFS= read -r -d '' item; do
-              codesign --force --sign "$IDENTITY" --keychain "$KC" --timestamp=none "$item"
+          echo "Uygulama içeriği:"
+          (cd "$APP" && find . -maxdepth 3 \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" -o -name "*.bundle" -o -name "_CodeSignature" \) | sort)
+          # İç içe kod: en derinden başlayarak imzala, sonra uygulamanın kendisi.
+          find "$APP" -mindepth 1 \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -print 2>/dev/null |
+            awk -F/ '{print NF"\t"$0}' | sort -rn | cut -f2- |
+            while IFS= read -r item; do
+              echo "İmzalanıyor: ${item#$APP/}"
+              codesign --force --sign "$IDENTITY" --keychain "$KC" "$item"
             done
           codesign --force --sign "$IDENTITY" --keychain "$KC" \
             --entitlements "$SIGN_DIR/entitlements.plist" --generate-entitlement-der "$APP"
-          codesign --verify --deep --strict --verbose=2 "$APP"
+          if ! codesign --verify --deep --strict --verbose=4 "$APP" 2>&1; then
+            echo "::error::İmza doğrulanamadı (ayrıntılar yukarıda)."
+            exit 1
+          fi
           codesign -d --entitlements :- "$APP" 2>/dev/null | grep -E "application-identifier|team-identifier|beta-reports" -A1 | head -8
 
       - name: TestFlight'a yükle
