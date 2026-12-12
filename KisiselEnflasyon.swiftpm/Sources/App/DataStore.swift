@@ -38,6 +38,9 @@ final class DataStore {
     /// Kişisel oranla karşılaştırılabilir TÜFE (kesir).
     var comparableCPI: Double? { cpiSeries.comparableAnnual(for: result) }
 
+    /// `comparableCPI`'nin hangi seriden geldiği (gıda TÜFE'si varsa o, yoksa genel TÜFE).
+    var cpiBasis: CPIBasis { cpiSeries.preferredBasis(for: result) }
+
     func pricePoints(for productID: UUID) -> [PricePoint] { ledger.pricePoints(productID: productID) }
 
     func purchases(of productID: UUID) -> [(receipt: Receipt, line: ReceiptLine)] { ledger.purchases(of: productID) }

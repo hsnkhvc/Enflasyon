@@ -45,6 +45,25 @@ enum CPIDefaults {
     ]
 }
 
+/// Kişisel enflasyonun karşılaştırıldığı TÜFE serisi.
+enum CPIBasis: String, Sendable, CaseIterable {
+    /// Gıda ve alkolsüz içecekler: market sepetine en yakın ana grup.
+    case food
+    /// Genel TÜFE: kira, ulaşım, eğitim gibi market dışı kalemleri de içerir.
+    case general
+
+    var isFood: Bool { self == .food }
+
+    /// Grafik ve kartlardaki kısa ad.
+    var shortTitle: String { isFood ? "Gıda TÜFE" : "TÜFE" }
+
+    /// Açıklama metinlerindeki ad.
+    var title: String { isFood ? "Gıda TÜFE'si" : "Genel TÜFE" }
+
+    /// "… göre" kalıbı için yönelme hâli.
+    var dativeTitle: String { isFood ? "Gıda TÜFE'sine" : "Genel TÜFE'ye" }
+}
+
 /// TÜFE verisi üzerinde aylık/yıllık sorgular.
 struct CPISeries: Sendable {
     let references: [CPIReference]
@@ -60,18 +79,52 @@ struct CPISeries: Sendable {
         references.last(where: { $0.month <= month }) ?? references.first
     }
 
-    /// Aylık genel TÜFE oranı (kesir). Aylık veri yoksa yıllık orandan türetilir.
+    /// Aylık TÜFE oranı (kesir). Aylık veri yoksa yıllık orandan türetilir.
+    /// Gıda serisinde gıda verisi yoksa nil döner; genel TÜFE ile karıştırılmaz.
     func monthlyRate(for month: MonthKey, food: Bool = false) -> Double? {
         if let exact = references.first(where: { $0.month == month }) {
             if food, let mf = exact.monthlyFood { return mf / 100 }
             if !food, let mg = exact.monthlyGeneral { return mg / 100 }
         }
+        if food {
+            guard let annual = references.first(where: { $0.month == month })?.annualFood else { return nil }
+            return pow(1 + annual / 100, 1.0 / 12.0) - 1
+        }
         guard let ref = reference(atOrBefore: month) ?? references.first(where: { $0.month > month }) else { return nil }
-        let annual = (food ? ref.annualFood : nil) ?? ref.annualGeneral
-        return pow(1 + annual / 100, 1.0 / 12.0) - 1
+        return pow(1 + ref.annualGeneral / 100, 1.0 / 12.0) - 1
+    }
+
+    func monthlyRate(for month: MonthKey, basis: CPIBasis) -> Double? {
+        monthlyRate(for: month, food: basis.isFood)
+    }
+
+    /// Grafiklerde kullanılacak seri: verilen ayların hepsinde gıda verisi varsa gıda, yoksa genel TÜFE
+    /// (seri ay ay değişmesin diye).
+    func basis(covering months: [MonthKey]) -> CPIBasis {
+        guard !months.isEmpty else { return .general }
+        return months.allSatisfy({ monthlyRate(for: $0, food: true) != nil }) ? .food : .general
+    }
+
+    /// Kişisel sonuçla karşılaştırılacak seri: gerekli ayların hepsinde gıda verisi varsa gıda TÜFE'si,
+    /// yoksa genel TÜFE. Market sepeti genel TÜFE'deki kira, ulaşım gibi kalemleri içermediği için
+    /// mümkün olduğunda gıda serisi kullanılır.
+    func preferredBasis(for personal: InflationResult) -> CPIBasis {
+        guard let last = personal.latestMonth else {
+            return latest?.annualFood != nil ? .food : .general
+        }
+        if !personal.isEstimate {
+            return reference(atOrBefore: last)?.annualFood != nil ? .food : .general
+        }
+        let months = personal.monthsWithData.suffix(max(personal.monthsUsed, 1))
+        guard !months.isEmpty else { return .general }
+        return months.allSatisfy({ monthlyRate(for: $0, food: true) != nil }) ? .food : .general
     }
 
     /// İki ay arasındaki birikimli TÜFE değişimi (start'tan sonraki aylardan end dahil).
+    func cumulativeChange(from start: MonthKey, to end: MonthKey, basis: CPIBasis) -> Double? {
+        cumulativeChange(from: start, to: end, food: basis.isFood)
+    }
+
     func cumulativeChange(from start: MonthKey, to end: MonthKey, food: Bool = false) -> Double? {
         guard start < end, !references.isEmpty else { return start == end ? 0 : nil }
         var product = 1.0
@@ -82,16 +135,25 @@ struct CPISeries: Sendable {
         return product - 1
     }
 
-    /// Kişisel oranla aynı dönemin yıllık TÜFE'si (kesir).
-    func comparableAnnual(for personal: InflationResult, food: Bool = false) -> Double? {
-        guard let last = personal.latestMonth else { return latest.map { $0.annualGeneral / 100 } }
-        if !personal.isEstimate, let ref = reference(atOrBefore: last) {
-            return ((food ? ref.annualFood : nil) ?? ref.annualGeneral) / 100
+    /// Kişisel oranla aynı dönemin yıllık TÜFE'si (kesir), `preferredBasis` serisinden.
+    func comparableAnnual(for personal: InflationResult) -> Double? {
+        comparableAnnual(for: personal, food: preferredBasis(for: personal).isFood)
+    }
+
+    /// Kişisel oranla aynı dönemin yıllık TÜFE'si (kesir). Gıda verisi yoksa nil döner.
+    func comparableAnnual(for personal: InflationResult, food: Bool) -> Double? {
+        guard let last = personal.latestMonth else {
+            guard let ref = latest else { return nil }
+            return food ? ref.annualFood.map { $0 / 100 } : ref.annualGeneral / 100
+        }
+        if !personal.isEstimate {
+            guard let ref = reference(atOrBefore: last) else { return nil }
+            return food ? ref.annualFood.map { $0 / 100 } : ref.annualGeneral / 100
         }
         // Tahmin modunda: aynı son aylardaki TÜFE değişimi yıllığa çevrilir.
         let months = personal.monthsWithData.suffix(max(personal.monthsUsed, 1))
         let rates = months.compactMap { monthlyRate(for: $0, food: food) }
-        guard !rates.isEmpty else { return nil }
+        guard !rates.isEmpty, rates.count == months.count else { return nil }
         let product = rates.reduce(1.0) { $0 * (1 + $1) }
         return pow(product, 12 / Double(rates.count)) - 1
     }

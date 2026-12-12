@@ -381,3 +381,69 @@ final class LedgerDecodingTests: XCTestCase {
         XCTAssertEqual(back.aliases.count, ledger.aliases.count)
     }
 }
+
+final class CPIBasisTests: XCTestCase {
+    let nov = MonthKey(year: 2026, month: 11)
+
+    func refs(foodFrom: MonthKey?) -> [CPIReference] {
+        MonthKey.range(from: MonthKey(year: 2025, month: 11), through: nov).map { m in
+            let hasFood = foodFrom.map { m >= $0 } ?? false
+            return CPIReference(month: m, annualGeneral: 30, annualFood: hasFood ? 36 : nil,
+                                monthlyGeneral: 2, monthlyFood: hasFood ? 3 : nil)
+        }
+    }
+
+    func result(estimateMonths: Int?) -> InflationResult {
+        var r = InflationResult()
+        r.latestMonth = nov
+        r.months = MonthKey.range(from: MonthKey(year: 2025, month: 11), through: nov)
+        for m in r.months.dropFirst() { r.links[m] = 1.02 }
+        if let n = estimateMonths {
+            r.isEstimate = true
+            r.monthsUsed = n
+        } else {
+            r.isEstimate = false
+            r.monthsUsed = 12
+        }
+        r.annualRate = 0.3
+        return r
+    }
+
+    func testFallsBackToGeneralWithoutFoodData() {
+        let s = CPISeries(refs(foodFrom: nil))
+        XCTAssertEqual(s.preferredBasis(for: result(estimateMonths: nil)), .general)
+        XCTAssertEqual(s.comparableAnnual(for: result(estimateMonths: nil)) ?? 0, 0.30, accuracy: 1e-9)
+        XCTAssertNil(s.monthlyRate(for: nov, food: true), "gıda verisi yokken genel TÜFE'ye düşmemeli")
+    }
+
+    func testUsesFoodForTwelveMonthResult() {
+        let s = CPISeries(refs(foodFrom: nov))
+        let r = result(estimateMonths: nil)
+        XCTAssertEqual(s.preferredBasis(for: r), .food)
+        XCTAssertEqual(s.comparableAnnual(for: r) ?? 0, 0.36, accuracy: 1e-9)
+    }
+
+    func testEstimateNeedsFoodForAllUsedMonths() {
+        // Tahmin son 3 aya dayanıyor; gıda verisi yalnızca son 2 ayda var → genel TÜFE.
+        let partial = CPISeries(refs(foodFrom: MonthKey(year: 2026, month: 10)))
+        XCTAssertEqual(partial.preferredBasis(for: result(estimateMonths: 3)), .general)
+
+        let full = CPISeries(refs(foodFrom: MonthKey(year: 2026, month: 9)))
+        let r = result(estimateMonths: 3)
+        XCTAssertEqual(full.preferredBasis(for: r), .food)
+        XCTAssertEqual(full.comparableAnnual(for: r) ?? 0, pow(1.03, 12) - 1, accuracy: 1e-9)
+    }
+
+    func testChartBasisNeedsEveryMonth() {
+        let s = CPISeries(refs(foodFrom: MonthKey(year: 2026, month: 6)))
+        XCTAssertEqual(s.basis(covering: [MonthKey(year: 2026, month: 7), nov]), .food)
+        XCTAssertEqual(s.basis(covering: [MonthKey(year: 2026, month: 5), nov]), .general)
+        XCTAssertNil(s.cumulativeChange(from: MonthKey(year: 2026, month: 4), to: nov, basis: .food))
+    }
+
+    func testFoodMonthlyRateDerivedFromAnnualWhenMonthlyMissing() throws {
+        let s = CPISeries([CPIReference(month: nov, annualGeneral: 30, annualFood: 36, monthlyGeneral: 2, monthlyFood: nil)])
+        let rate = try XCTUnwrap(s.monthlyRate(for: nov, food: true))
+        XCTAssertEqual(rate, pow(1.36, 1.0 / 12) - 1, accuracy: 1e-9)
+    }
+}

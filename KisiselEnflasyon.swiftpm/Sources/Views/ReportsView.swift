@@ -46,6 +46,11 @@ struct ReportsView: View {
 struct MonthlyRatesCard: View {
     @Environment(DataStore.self) private var store
 
+    /// Gösterilen ayların hepsinde gıda verisi varsa gıda TÜFE'si.
+    var chartBasis: CPIBasis {
+        store.cpiSeries.basis(covering: Array(store.result.monthsWithData.suffix(12)))
+    }
+
     struct Bar: Identifiable {
         var id: String { "\(series)-\(month)" }
         var month: MonthKey
@@ -55,10 +60,13 @@ struct MonthlyRatesCard: View {
 
     var bars: [Bar] {
         let months = store.result.monthsWithData.suffix(12)
+        let basis = chartBasis
         var out: [Bar] = []
         for m in months {
             if let l = store.result.links[m] { out.append(Bar(month: m, rate: l - 1, series: "Sen")) }
-            if let c = store.cpiSeries.monthlyRate(for: m) { out.append(Bar(month: m, rate: c, series: "TÜFE")) }
+            if let c = store.cpiSeries.monthlyRate(for: m, basis: basis) {
+                out.append(Bar(month: m, rate: c, series: basis.shortTitle))
+            }
         }
         return out
     }
@@ -71,10 +79,10 @@ struct MonthlyRatesCard: View {
                     .foregroundStyle(by: .value("Seri", b.series))
                     .position(by: .value("Seri", b.series))
             }
-            .chartForegroundStyleScale(["Sen": Theme.personal, "TÜFE": Theme.cpi])
+            .chartForegroundStyleScale(["Sen": Theme.personal, chartBasis.shortTitle: Theme.cpi])
             .chartYAxisLabel("%")
             .frame(height: 220)
-            Text("TÜFE'nin aylık verisi yoksa yıllık orandan türetilir.")
+            Text("\(chartBasis.title) ile karşılaştırılır. Aylık veri yoksa yıllık orandan türetilir.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -129,7 +137,7 @@ struct SalaryCard: View {
                 .foregroundStyle(real >= 0 ? Theme.down : Theme.up)
             if let cpi = store.comparableCPI {
                 let realCPI = (1 + raise / 100) / (1 + cpi) - 1
-                Text("TÜFE'ye göre: \(Fmt.signedPercent(realCPI)). Maaş görüşmesinde kendi sepetinin verisini kullanabilirsin.")
+                Text("\(store.cpiBasis.dativeTitle) göre: \(Fmt.signedPercent(realCPI)). Maaş görüşmesinde kendi sepetinin verisini kullanabilirsin.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
