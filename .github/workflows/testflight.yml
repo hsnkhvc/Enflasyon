@@ -175,9 +175,18 @@ jobs:
           set +e
           ARCHIVE="$RUNNER_TEMP/KisiselEnflasyon.xcarchive"
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
-          # Arşiv imzasız alınır; imza bir sonraki adımlarda dağıtım sertifikasıyla atılır.
-          SIGNING=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
-          if [ -n "${TEAM_ID:-}" ]; then SIGNING+=(DEVELOPMENT_TEAM="$TEAM_ID"); fi
+          if [ "$DRY_RUN" = "true" ]; then
+            SIGNING=(CODE_SIGNING_ALLOWED=NO)
+          else
+            # Xcode, önceki adımda oluşturulan dağıtım sertifikası ve App Store profiliyle imzalar.
+            SIGNING=(
+              DEVELOPMENT_TEAM="$TEAM_ID"
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY="$IDENTITY"
+              PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
+              OTHER_CODE_SIGN_FLAGS="--keychain $KC"
+            )
+          fi
           xcodebuild archive \
             -scheme "$SCHEME" \
             -destination 'generic/platform=iOS' \
@@ -185,7 +194,7 @@ jobs:
             -skipPackagePluginValidation \
             "${SIGNING[@]}" > "$RUNNER_TEMP/archive.log" 2>&1
           status=$?
-          grep -E "error:|Signing|Provisioning|ARCHIVE" "$RUNNER_TEMP/archive.log" | sort -u | head -60
+          grep -E "error:|Signing Identity|Provisioning Profile|ARCHIVE" "$RUNNER_TEMP/archive.log" | sort -u | head -60
           tail -n 20 "$RUNNER_TEMP/archive.log"
           exit $status
 
@@ -202,29 +211,12 @@ jobs:
             exit 1
           fi
 
-      - name: Uygulamayı imzala
+      - name: İmzayı doğrula
         if: env.DRY_RUN != 'true'
         run: |
           APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
-          cp "$SIGN_DIR/app.mobileprovision" "$APP/embedded.mobileprovision"
-          security cms -D -i "$SIGN_DIR/app.mobileprovision" > "$SIGN_DIR/profile.plist"
-          /usr/libexec/PlistBuddy -x -c "Print :Entitlements" "$SIGN_DIR/profile.plist" > "$SIGN_DIR/entitlements.plist"
-          echo "Uygulama içeriği:"
-          (cd "$APP" && find . -maxdepth 3 \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" -o -name "*.bundle" -o -name "_CodeSignature" \) | sort)
-          # İç içe kod: en derinden başlayarak imzala, sonra uygulamanın kendisi.
-          find "$APP" -mindepth 1 \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -print 2>/dev/null |
-            awk -F/ '{print NF"\t"$0}' | sort -rn | cut -f2- |
-            while IFS= read -r item; do
-              echo "İmzalanıyor: ${item#$APP/}"
-              codesign --force --sign "$IDENTITY" --keychain "$KC" "$item"
-            done
-          codesign --force --sign "$IDENTITY" --keychain "$KC" \
-            --entitlements "$SIGN_DIR/entitlements.plist" --generate-entitlement-der "$APP"
-          if ! codesign --verify --deep --strict --verbose=4 "$APP" 2>&1; then
-            echo "::error::İmza doğrulanamadı (ayrıntılar yukarıda)."
-            exit 1
-          fi
-          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -E "application-identifier|team-identifier|beta-reports" -A1 | head -8
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E "Authority=|TeamIdentifier|Identifier=" | head -5
 
       - name: TestFlight'a yükle
         if: env.DRY_RUN != 'true'
