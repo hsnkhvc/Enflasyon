@@ -13,7 +13,7 @@ let package = Package(
     ],
     products: [
         .iOSApplication(
-            name: "Kişisel Enflasyon",
+            name: "KisiselEnflasyon",
             targets: ["AppModule"],
             bundleIdentifier: "com.hsnkhvc.kisiselenflasyon",
             teamIdentifier: "",
@@ -34,7 +34,8 @@ let package = Package(
             capabilities: [
                 .camera(purposeString: "Market fişlerini taramak için kamerayı kullanıyoruz. Fotoğraflar yalnızca telefonunda işlenir.")
             ],
-            appCategory: .finance
+            appCategory: .finance,
+            additionalInfoPlistContentFilePath: "AdditionalInfo.plist"
         )
     ],
     targets: [

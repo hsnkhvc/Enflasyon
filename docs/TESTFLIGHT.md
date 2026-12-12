@@ -45,11 +45,11 @@ Ad doluysa yedekler: **Sepet Enflasyonu**, **Benim Enflasyonum**, **Fiş Enflasy
 
 ## 4. Şifreleme sorusu (Export Compliance)
 
-Yapı geldiğinde "Eksik uyumluluk" uyarısı çıkar. Cevap:
+Uygulamanın Info.plist dosyasında `ITSAppUsesNonExemptEncryption = NO` tanımlı (`KisiselEnflasyon.swiftpm/AdditionalInfo.plist`); bu yüzden App Store Connect normalde bu soruyu sormaz. Yine de sorarsa cevap:
 
 - "Uygulamanız şifreleme algoritmaları kullanıyor mu?" → **Yalnızca Apple işletim sisteminde bulunan standart şifreleme / muaf şifreleme** (uygulama yalnızca HTTPS kullanır, kendi şifrelemesi yoktur).
 
-Bu soru her yapıda tekrar sorulur.
+
 
 ## 5. TestFlight test bilgileri
 

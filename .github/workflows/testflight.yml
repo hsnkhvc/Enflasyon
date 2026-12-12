@@ -205,7 +205,10 @@ jobs:
           V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
           B=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
           ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
-          echo "Bundle ID: $ID · Sürüm: $V ($B)"
+          DN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist" 2>/dev/null || echo "-")
+          EX=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist")
+          ENC=$(/usr/libexec/PlistBuddy -c "Print :ITSAppUsesNonExemptEncryption" "$APP/Info.plist" 2>/dev/null || echo "-")
+          echo "Bundle ID: $ID · Sürüm: $V ($B) · Görünen ad: $DN · Çalıştırılabilir: $EX · Şifreleme beyanı: $ENC"
           if [ "$B" != "$BUILD" ]; then
             echo "::error::Yapı numarası beklenen $BUILD değil: $B"
             exit 1
