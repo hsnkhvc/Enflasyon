@@ -1,0 +1,83 @@
+name: Simülatör testi
+
+# Uygulamayı iPhone simülatöründe açar, sekmelerin ekran görüntüsünü ve varsa çökme raporunu günlüğe yazar.
+on:
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: En yeni Xcode'u seç
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Simülatör için derle
+        working-directory: KisiselEnflasyon.swiftpm
+        run: |
+          set -o pipefail
+          xcodebuild -scheme KisiselEnflasyon -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; exit 1; }
+          echo "** BUILD SUCCEEDED **"
+
+      - name: Çalıştır ve ekran görüntüsü al
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "*.app" -path "*iphonesimulator*" | head -1)
+          echo "Uygulama: $APP"
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          print(next(x["udid"] for k, v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          BID=com.hsnkhvc.kisiselenflasyon
+          run() {
+            name=$1; shift
+            out=$(xcrun simctl launch --terminate-running-process --stdout="$RUNNER_TEMP/$name.out" --stderr="$RUNNER_TEMP/$name.err" \
+                  "$UDID" $BID -onboardingDone YES "$@")
+            PID=${out##*: }
+            sleep 15
+            if ps -p "$PID" > /dev/null; then echo "$name: uygulama açık (pid $PID)"; else echo "::error::$name: uygulama kapandı (çökme)"; fi
+            tail -20 "$RUNNER_TEMP/$name.err" || true
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/$name.png" > /dev/null 2>&1
+            sips -Z 640 "$RUNNER_TEMP/$name.png" > /dev/null
+            echo "SHOT $name $(base64 -i "$RUNNER_TEMP/$name.png" | tr -d '\n')"
+          }
+          run bos-enflasyon -tab inflation
+          run bos-ozet -tab summary
+          run ornek-enflasyon -tab inflation -sampleData YES
+          run ornek-ozet -tab summary
+          run ornek-islemler -tab transactions
+
+      - name: Çökme raporları
+        if: always()
+        run: |
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i enflasyon || echo "Çökme raporu yok"
+          for f in ~/Library/Logs/DiagnosticReports/*[Ee]nflasyon*; do
+            [ -f "$f" ] || continue
+            echo "===== $f"
+            python3 - "$f" <<'PY'
+          import json, sys
+          text = open(sys.argv[1]).read()
+          head, _, body = text.partition("\n")
+          try:
+              r = json.loads(body)
+          except Exception:
+              print(text[:6000]); sys.exit()
+          print(r.get("exception"), r.get("termination", {}).get("indicator"))
+          for t in r.get("threads", []):
+              if t.get("triggered"):
+                  imgs = r.get("usedImages", [])
+                  for f in t.get("frames", [])[:40]:
+                      img = imgs[f["imageIndex"]]["name"] if f.get("imageIndex") is not None and f["imageIndex"] < len(imgs) else "?"
+                      print(img, f.get("symbol"), f.get("sourceFile", ""), f.get("sourceLine", ""))
+          PY
+          done

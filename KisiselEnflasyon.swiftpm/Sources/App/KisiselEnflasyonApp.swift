@@ -24,6 +24,10 @@ struct KisiselEnflasyonApp: App {
             .environment(premium)
             .environment(lock)
             .task {
+                #if DEBUG
+                // Simülatör testleri için: -sampleData YES ile örnek veri yüklenir.
+                if UserDefaults.standard.bool(forKey: "sampleData"), store.receipts.isEmpty { store.loadSampleData() }
+                #endif
                 await premium.start()
                 await store.refreshCPIIfNeeded()
             }
@@ -49,8 +53,22 @@ enum AppTab: Hashable {
 
 /// Özet | İşlemler | ➕ | Enflasyonum | Ayarlar
 struct RootView: View {
-    @State private var tab: AppTab = .summary
+    @State private var tab: AppTab = RootView.initialTab
     @State private var showAdd = false
+
+    /// Simülatör testleri için: -tab inflation|transactions|settings
+    private static var initialTab: AppTab {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "tab") {
+        case "inflation": return .inflation
+        case "transactions": return .transactions
+        case "settings": return .settings
+        default: return .summary
+        }
+        #else
+        return .summary
+        #endif
+    }
 
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: { newValue in

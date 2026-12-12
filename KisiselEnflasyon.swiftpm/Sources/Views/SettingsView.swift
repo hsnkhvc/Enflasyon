@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage(CardReminderService.enabledKey) private var cardReminders = false
     @State private var showPaywall = false
     @State private var confirmDeleteAll = false
+    @State private var showDeleted = false
     @State private var reminderError = false
 
     var body: some View {
@@ -123,9 +124,19 @@ struct SettingsView: View {
             }
             .navigationTitle("Ayarlar")
             .sheet(isPresented: $showPaywall) { PaywallView() }
-            .confirmationDialog("Tüm fişler, ürünler ve gelir/gider kayıtları silinsin mi? Bu işlem geri alınamaz.",
-                                isPresented: $confirmDeleteAll, titleVisibility: .visible) {
-                Button("Hepsini sil", role: .destructive) { store.deleteAllData() }
+            .alert("Emin misin?", isPresented: $confirmDeleteAll) {
+                Button("Vazgeç", role: .cancel) {}
+                Button("Hepsini sil", role: .destructive) {
+                    store.deleteAllData()
+                    showDeleted = true
+                }
+            } message: {
+                Text("Tüm fişler, ürünler, gelir/gider kayıtları, kartlar ve tekrarlayan işlemler silinecek. Bu işlem geri alınamaz.")
+            }
+            .alert("Tüm veriler silindi", isPresented: $showDeleted) {
+                Button("Tamam", role: .cancel) {}
+            } message: {
+                Text("Uygulama ilk kurulduğu hâline döndü; kategoriler varsayılana sıfırlandı.")
             }
         }
     }
