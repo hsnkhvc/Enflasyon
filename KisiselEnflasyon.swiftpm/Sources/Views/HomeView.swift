@@ -28,8 +28,14 @@ struct HomeView: View {
                     SpendingChangeCard()
                     if store.result.hasResult {
                         TopIncreasesCard()
-                        if let hidden = store.hiddenIncreases.first, let p = store.product(hidden.productID) {
-                            HiddenIncreaseRow(item: hidden, product: p)
+                    }
+                    // Gizli zam, oran hesaplanmasa da (ör. aynı ay içinde paket küçüldüyse) gösterilir.
+                    ForEach(store.hiddenIncreases.prefix(3)) { hidden in
+                        if let p = store.product(hidden.productID) {
+                            NavigationLink(value: ProductRoute(id: p.id)) {
+                                HiddenIncreaseRow(item: hidden, product: p)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     InflationLinksCard()
