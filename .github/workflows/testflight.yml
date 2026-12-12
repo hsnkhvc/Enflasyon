@@ -126,9 +126,9 @@ jobs:
           set +e
           ARCHIVE="$RUNNER_TEMP/KisiselEnflasyon.xcarchive"
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
-          # Arşiv imzasız alınır; App Store imzası dışa aktarma adımında bulut sertifikasıyla atılır.
-          # (Geliştirme imzası kayıtlı bir cihaz ister, TestFlight için gerekmez.)
-          SIGNING=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
+          # Arşiv yerel (ad-hoc "-") imzayla alınır; App Store imzası dışa aktarma adımında bulut
+          # sertifikasıyla yeniden atılır. Geliştirme imzası kayıtlı bir cihaz ister, gerekmez.
+          SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= )
           if [ -n "${TEAM_ID:-}" ]; then SIGNING+=(DEVELOPMENT_TEAM="$TEAM_ID"); fi
           xcodebuild archive \
             -scheme "$SCHEME" \
