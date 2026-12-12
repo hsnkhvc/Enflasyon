@@ -83,19 +83,35 @@ jobs:
 
           mkdir -p "$HOME/private_keys"
           KEY_PATH="$HOME/private_keys/AuthKey_${KEY_ID}.p8"
-          RAW=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r')
-          if ! printf '%s' "$RAW" | grep -q "BEGIN PRIVATE KEY"; then
-            RAW=$(printf '%s' "$RAW" | tr -d '[:space:]' | base64 --decode 2>/dev/null || true)
-          fi
-          # Gövdeyi çıkarıp PEM biçimini yeniden kur (tek satıra yapıştırılmış olsa bile çalışır).
-          BODY=$(printf '%s' "$RAW" | sed -e 's/-----BEGIN PRIVATE KEY-----//' -e 's/-----END PRIVATE KEY-----//' | tr -d '[:space:]')
-          {
-            echo "-----BEGIN PRIVATE KEY-----"
-            printf '%s\n' "$BODY" | fold -w 64
-            echo "-----END PRIVATE KEY-----"
-          } > "$KEY_PATH"
+          # Kabul edilen biçimler: .p8 dosyasının tamamı (BEGIN/END ile), yalnızca gövde,
+          # ya da tüm dosyanın base64 hali.
+          python3 - "$KEY_PATH" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ.get("ASC_KEY_P8", "")
+          def body_of(text):
+              m = re.search(r"-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----", text, re.S)
+              return re.sub(r"\s+", "", m.group(1)) if m else None
+          body = body_of(raw)
+          if body is None:
+              compact = re.sub(r"\s+", "", raw)
+              try:
+                  decoded = base64.b64decode(compact + "=" * (-len(compact) % 4))
+              except Exception:
+                  decoded = b""
+              if decoded[:1] == b"\x30":           # gövde (DER) yapıştırılmış
+                  body = compact
+                  kind = "yalnızca gövde"
+              else:                                  # tüm dosyanın base64 hali
+                  body = body_of(decoded.decode("utf-8", "ignore")) or ""
+                  kind = "base64 dosya"
+          else:
+              kind = "PEM"
+          lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+          with open(sys.argv[1], "w") as f:
+              f.write("-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----\n")
+          print(f"Anahtar biçimi: {kind}, gövde {len(body)} karakter (genelde 200 civarı)")
+          PY
           chmod 600 "$KEY_PATH"
-          echo "Anahtar gövdesi: ${#BODY} karakter (genelde 200 civarı)"
           if openssl pkey -in "$KEY_PATH" -noout 2>/dev/null; then
             echo "Anahtar dosyası geçerli (EC özel anahtar)."
           else
