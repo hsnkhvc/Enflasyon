@@ -108,3 +108,39 @@ TestFlight'taki satın almalar sanal ortamda yapılır ve ücret alınmaz; yenil
 | "Missing app icon" | Uygulama Ayarları > Simge'den 1024×1024 bir görsel ekle. |
 | Yapı TestFlight'ta görünmüyor | 30 dakika bekle; Apple'dan gelen "ITMS-" e-postalarını kontrol et. |
 | Playgrounds'ta "Yükle" pasif | Takım seçili değil veya Developer Program üyeliği henüz aktif değil. |
+
+## 9. GitHub Actions ile otomatik yükleme
+
+`.github/workflows/testflight.yml` uygulamayı macOS'ta derler, App Store Connect API anahtarıyla imzalar ve TestFlight'a yükler. iPad veya Mac gerekmez. **İlk yüklemeyi** ve 2. adımdaki uygulama kaydını yine de bir kez yapmış olman gerekir.
+
+### Bir kerelik kurulum
+
+1. **API anahtarı oluştur:** App Store Connect > Kullanıcılar ve Erişim > **Integrations** > App Store Connect API > Team Keys > **+**
+   - Ad: `GitHub Actions` · Erişim: **Admin**. Bulut imzalama sertifikası ve profil oluşturabilmek için Admin rolü gerekir.
+   - **.p8 dosyasını indir.** Yalnızca bir kez indirilebilir.
+   - Sayfadaki **Key ID** ve **Issuer ID** değerlerini not al.
+2. **Takım kimliği:** developer.apple.com > Account > Membership details > **Team ID** (10 karakter).
+3. **GitHub gizli anahtarları:** Depo > Settings > Secrets and variables > Actions > **New repository secret**
+
+   | Ad | Değer |
+   | --- | --- |
+   | `ASC_KEY_ID` | Key ID |
+   | `ASC_ISSUER_ID` | Issuer ID |
+   | `ASC_KEY_P8` | .p8 dosyasının tüm içeriği (`-----BEGIN PRIVATE KEY-----` dahil) |
+   | `APPLE_TEAM_ID` | Team ID |
+
+### Yükleme başlatma
+
+- **Elle:** Actions > **TestFlight** > Run workflow (dal: `main`). "Deneme" kutusu işaretliyse yalnızca imzasız arşiv yapılır, yükleme olmaz.
+- **Etiketle:** `git tag v1.0.1 && git push origin v1.0.1`
+
+Yapı numarası otomatik verilir: iş akışı çalıştırma sayısı + 1. Sürüm numarası (`displayVersion`) `KisiselEnflasyon.swiftpm/Package.swift` içinden gelir; yeni bir mağaza sürümü için onu elle artır.
+
+Yükleme bitince 4. adımdaki şifreleme sorusunu App Store Connect'te yanıtla; ardından yapı test gruplarına eklenebilir.
+
+| Hata | Çözüm |
+| --- | --- |
+| `No Accounts` / `No signing certificate` | API anahtarının rolü Admin olmalı. |
+| `No profiles for 'com.hsnkhvc.kisiselenflasyon'` | Bundle ID developer.apple.com'da kayıtlı olmalı (2. adım). |
+| `bundle version must be higher` | Elle daha yüksek numaralı yapı yüklendiyse iş akışındaki `+ 1` değerini artır. |
+| `Missing app icon` | Swift Playgrounds'ta simge ekleyip `Package.swift` ve simge dosyasını depoya gönder. |

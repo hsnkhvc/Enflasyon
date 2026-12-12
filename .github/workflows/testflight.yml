@@ -1,0 +1,167 @@
+name: TestFlight
+
+# Uygulamayı App Store Connect API anahtarıyla imzalayıp TestFlight'a yükler.
+# Gerekli gizli anahtarlar (Settings > Secrets and variables > Actions):
+#   ASC_KEY_ID      App Store Connect API anahtar kimliği (ör. 2X9R4HXF34)
+#   ASC_ISSUER_ID   Issuer ID (UUID)
+#   ASC_KEY_P8      .p8 dosyasının içeriği (düz metin ya da base64)
+#   APPLE_TEAM_ID   Developer takım kimliği (10 karakter)
+# Ayrıntılar: docs/TESTFLIGHT.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Deneme: imzasız arşivle, yükleme yapma"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Arşivle ve TestFlight'a yükle
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      SCHEME: KisiselEnflasyon
+      APP_DIR: KisiselEnflasyon.swiftpm
+      DRY_RUN: ${{ inputs.dry_run == true }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode sürümü
+        run: xcodebuild -version
+
+      - name: Gizli anahtarları kontrol et
+        if: env.DRY_RUN != 'true'
+        run: |
+          missing=0
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::$v gizli anahtarı tanımlı değil (docs/TESTFLIGHT.md, bölüm 9)."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Yapı numarası ve takım kimliği
+        run: |
+          # Elle yüklenen ilk yapı 1 olduğu için otomatik yapılar 2'den başlar.
+          BUILD=$(( GITHUB_RUN_NUMBER + 1 ))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          sed -i '' -E "s/bundleVersion: \"[^\"]*\"/bundleVersion: \"$BUILD\"/" "$APP_DIR/Package.swift"
+          if [ -n "$APPLE_TEAM_ID" ]; then
+            sed -i '' -E "s/teamIdentifier: \"[^\"]*\"/teamIdentifier: \"$APPLE_TEAM_ID\"/" "$APP_DIR/Package.swift"
+          fi
+          grep -E "displayVersion|bundleVersion|teamIdentifier" "$APP_DIR/Package.swift"
+          echo "Yapı numarası: $BUILD"
+
+      - name: API anahtarını hazırla
+        if: env.DRY_RUN != 'true'
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          else
+            printf '%s' "$ASC_KEY_P8" | base64 --decode > "$KEY_PATH"
+          fi
+          chmod 600 "$KEY_PATH"
+          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Arşivle
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set +e
+          ARCHIVE="$RUNNER_TEMP/KisiselEnflasyon.xcarchive"
+          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+          if [ "$DRY_RUN" = "true" ]; then
+            SIGNING=(CODE_SIGNING_ALLOWED=NO)
+          else
+            SIGNING=(
+              -allowProvisioningUpdates
+              -authenticationKeyPath "$KEY_PATH"
+              -authenticationKeyID "$ASC_KEY_ID"
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+              DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+              CODE_SIGN_STYLE=Automatic
+            )
+          fi
+          xcodebuild archive \
+            -scheme "$SCHEME" \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -skipPackagePluginValidation \
+            "${SIGNING[@]}" > "$RUNNER_TEMP/archive.log" 2>&1
+          status=$?
+          grep -E "error:|Signing|Provisioning|ARCHIVE" "$RUNNER_TEMP/archive.log" | sort -u | head -60
+          tail -n 20 "$RUNNER_TEMP/archive.log"
+          exit $status
+
+      - name: Arşivi doğrula
+        run: |
+          APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          echo "Uygulama: $APP"
+          V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          B=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          echo "Bundle ID: $ID · Sürüm: $V ($B)"
+          if [ "$B" != "$BUILD" ]; then
+            echo "::error::Yapı numarası beklenen $BUILD değil: $B"
+            exit 1
+          fi
+
+      - name: TestFlight'a yükle
+        if: env.DRY_RUN != 'true'
+        run: |
+          set +e
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+            <key>testFlightInternalTestingOnly</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$RUNNER_TEMP/export.log" 2>&1
+          status=$?
+          grep -E "error|Upload|EXPORT|succeeded|failed" "$RUNNER_TEMP/export.log" | sort -u | head -60
+          tail -n 20 "$RUNNER_TEMP/export.log"
+          exit $status
+
+      - name: Özet
+        if: success()
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "### Deneme başarılı: yapı $BUILD imzasız arşivlendi, yükleme yapılmadı." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Yapı $BUILD TestFlight'a yüklendi. App Store Connect'te 5–30 dk içinde işlenir." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Anahtarı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
