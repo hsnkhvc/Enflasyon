@@ -92,4 +92,35 @@ enum SampleData {
         }
         return (products, receipts, aliases)
     }
+
+    /// Örnek gelir/gider kayıtları (maaş, kira, fatura, ulaşım, dışarıda yemek...).
+    static func transactions(months: Int = 14, endingAt end: Date = Date(), calendar: Calendar = .turkey) -> [MoneyTransaction] {
+        var rng = SeededGenerator(state: 7)
+        let lastMonth = MonthKey(end, calendar: calendar)
+        let firstMonth = lastMonth.adding(-(months - 1))
+        func cat(_ key: String) -> UUID? { DefaultCategories.all.first { $0.defaultKey == key }?.id }
+        // (kategori, not, gün, ilk ay tutarı, aylık artış, tür, ödeme)
+        let rows: [(String, String, Int, Double, Double, TransactionKind, PaymentMethod)] = [
+            ("maas", "Maaş", 1, 45_000, 0.025, .income, .transfer),
+            ("kira", "Kira", 3, 18_000, 0.03, .expense, .transfer),
+            ("faturalar", "Elektrik", 12, 650, 0.035, .expense, .debitCard),
+            ("faturalar", "Doğalgaz", 14, 900, 0.03, .expense, .debitCard),
+            ("faturalar", "İnternet", 20, 450, 0.02, .expense, .creditCard),
+            ("ulasim", "Yakıt", 9, 2_400, 0.028, .expense, .creditCard),
+            ("yemeicme", "Dışarıda yemek", 17, 1_800, 0.04, .expense, .creditCard),
+            ("eglence", "Abonelikler", 5, 400, 0.03, .expense, .creditCard),
+        ]
+        var result: [MoneyTransaction] = []
+        for (mi, month) in MonthKey.range(from: firstMonth, through: lastMonth).enumerated() {
+            for r in rows {
+                let date = calendar.clampedDate(in: month, day: r.2)
+                if date > end { continue }
+                let noise = r.5 == .income ? 1 : Double.random(in: 0.9...1.1, using: &rng)
+                let value = r.3 * pow(1 + r.4, Double(mi)) * noise
+                result.append(MoneyTransaction(kind: r.5, amount: Money.round(Decimal(value)), date: date, note: r.1,
+                                               paymentMethod: r.6, categoryID: cat(r.0)))
+            }
+        }
+        return result
+    }
 }

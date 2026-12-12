@@ -33,7 +33,7 @@ struct ProductsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             List(items) { p in
                 NavigationLink(value: ProductRoute(id: p.id)) { ProductRow(product: p, stats: store.statsByProduct[p.id]) }
             }
@@ -45,7 +45,6 @@ struct ProductsView: View {
                 }
             }
             .navigationTitle("Ürünler")
-            .navigationDestination(for: ProductRoute.self) { r in ProductDetailView(productID: r.id) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

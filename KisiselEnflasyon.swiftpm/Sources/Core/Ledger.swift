@@ -2,16 +2,22 @@ import Foundation
 
 /// Uygulamanın tüm verisi. Diske tek bir JSON dosyası olarak yazılır.
 struct Ledger: Codable, Sendable {
-    var version = 1
+    /// Şema sürümü. 1: fiş/ürün. 2: gider takibi eklendi.
+    static let currentVersion = 2
+
+    var version = Ledger.currentVersion
     var receipts: [Receipt] = []
     var products: [TrackedProduct] = []
     var aliases: [ProductAlias] = []
     var cpi: [CPIReference] = CPIDefaults.bundled
     var cpiUpdatedAt: Date?
 
-    enum CodingKeys: String, CodingKey {
-        case version, receipts, products, aliases, cpi, cpiUpdatedAt
-    }
+    // Gider takibi (sürüm 2)
+    var categories: [ExpenseCategory] = DefaultCategories.all
+    var transactions: [MoneyTransaction] = []
+    var installmentPlans: [InstallmentPlan] = []
+    var cards: [CreditCard] = []
+    var recurringRules: [RecurringRule] = []
 
     var isEmpty: Bool { receipts.isEmpty }
 
@@ -97,6 +103,7 @@ struct Ledger: Codable, Sendable {
                               lines: lines, imageFileName: imageFileName, isManual: draft.isManual)
         receipts.append(receipt)
         receipts.sort { $0.date > $1.date }
+        syncReceiptTransactions()
         return receipt
     }
 
@@ -106,6 +113,8 @@ struct Ledger: Codable, Sendable {
 
     mutating func deleteReceipt(_ id: UUID) {
         receipts.removeAll { $0.id == id }
+        // Fiş silinince bağlı gider de silinir.
+        transactions.removeAll { $0.receiptID == id }
     }
 
     mutating func update(_ product: TrackedProduct) {
@@ -155,20 +164,208 @@ struct Ledger: Codable, Sendable {
     }
 }
 
-// MARK: - Dosyadan okuma
+// MARK: - Kalıcılık ve sürüm geçişi
 
 extension Ledger {
-    /// Eksik alanlar varsayılan değerle doldurulur; böylece yeni sürümde eklenen bir alan
-    /// eski dosyanın okunmasını engellemez.
+    /// Eski dosyalarda olmayan alanlar varsayılan değerlerle okunur; hiçbir veri kaybolmaz.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init()
-        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        let storedVersion = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         receipts = try c.decodeIfPresent([Receipt].self, forKey: .receipts) ?? []
         products = try c.decodeIfPresent([TrackedProduct].self, forKey: .products) ?? []
         aliases = try c.decodeIfPresent([ProductAlias].self, forKey: .aliases) ?? []
         cpi = try c.decodeIfPresent([CPIReference].self, forKey: .cpi) ?? CPIDefaults.bundled
         cpiUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .cpiUpdatedAt)
+        categories = try c.decodeIfPresent([ExpenseCategory].self, forKey: .categories) ?? DefaultCategories.all
+        transactions = try c.decodeIfPresent([MoneyTransaction].self, forKey: .transactions) ?? []
+        installmentPlans = try c.decodeIfPresent([InstallmentPlan].self, forKey: .installmentPlans) ?? []
+        cards = try c.decodeIfPresent([CreditCard].self, forKey: .cards) ?? []
+        recurringRules = try c.decodeIfPresent([RecurringRule].self, forKey: .recurringRules) ?? []
+        version = storedVersion
+        migrate()
+    }
+
+    /// Sürüm 1 → 2: varsayılan kategoriler eklenir, mevcut fişler için gider kaydı oluşturulur.
+    mutating func migrate() {
+        if version < 2 {
+            let known = Set(categories.map(\.id))
+            categories += DefaultCategories.all.filter { !known.contains($0.id) }
+            syncReceiptTransactions()
+        }
+        version = Ledger.currentVersion
+    }
+
+    var marketCategoryID: UUID? {
+        categories.first { $0.defaultKey == DefaultCategories.marketKey }?.id
+            ?? categories.first { $0.kind == .expense }?.id
+    }
+
+    /// Her fişin bir gider kaydı olmasını sağlar; fişi silinmiş kayıtları kaldırır.
+    /// Kullanıcının bağlı kayıtta yaptığı değişikliklere (kategori, not) dokunmaz.
+    mutating func syncReceiptTransactions() {
+        let receiptIDs = Set(receipts.map(\.id))
+        transactions.removeAll { $0.receiptID.map { !receiptIDs.contains($0) } ?? false }
+        let linked = Set(transactions.compactMap(\.receiptID))
+        let category = marketCategoryID
+        for r in receipts where !linked.contains(r.id) {
+            let amount = Money.round(Decimal(r.total ?? r.linesTotal))
+            guard amount > 0 else { continue }
+            transactions.append(MoneyTransaction(kind: .expense, amount: amount, date: r.date,
+                                                 note: r.market.isEmpty ? "Market fişi" : r.market,
+                                                 paymentMethod: .other, categoryID: category, receiptID: r.id))
+        }
+        sortTransactions()
+    }
+
+    mutating func sortTransactions() {
+        transactions.sort { $0.date == $1.date ? $0.createdAt > $1.createdAt : $0.date > $1.date }
+    }
+}
+
+// MARK: - Gider takibi işlemleri
+
+extension Ledger {
+    func category(_ id: UUID?) -> ExpenseCategory? {
+        guard let id else { return nil }
+        return categories.first { $0.id == id }
+    }
+
+    func card(_ id: UUID?) -> CreditCard? {
+        guard let id else { return nil }
+        return cards.first { $0.id == id }
+    }
+
+    func plan(_ id: UUID?) -> InstallmentPlan? {
+        guard let id else { return nil }
+        return installmentPlans.first { $0.id == id }
+    }
+
+    var analytics: ExpenseAnalytics { ExpenseAnalytics(transactions: transactions, categories: categories) }
+
+    mutating func upsert(_ t: MoneyTransaction) {
+        var t = t
+        t.amount = Money.round(abs(t.amount))
+        if let i = transactions.firstIndex(where: { $0.id == t.id }) {
+            transactions[i] = t
+        } else {
+            transactions.append(t)
+        }
+        sortTransactions()
+    }
+
+    /// Tek işlemi siler. Fişe bağlıysa fiş de silinir (aksi hâlde fiş yeniden gider üretirdi).
+    mutating func deleteTransaction(_ id: UUID) {
+        guard let t = transactions.first(where: { $0.id == id }) else { return }
+        if let receiptID = t.receiptID {
+            deleteReceipt(receiptID)
+            return
+        }
+        transactions.removeAll { $0.id == id }
+        if let planID = t.installmentPlanID, !transactions.contains(where: { $0.installmentPlanID == planID }) {
+            installmentPlans.removeAll { $0.id == planID }
+        }
+    }
+
+    @discardableResult
+    mutating func addInstallmentPlan(title: String, total: Decimal, count: Int, purchaseDate: Date,
+                                     categoryID: UUID?, cardID: UUID?, paymentMethod: PaymentMethod,
+                                     calendar: Calendar = .turkey) -> InstallmentPlan {
+        let (plan, items) = InstallmentService.makePlan(title: title, total: Money.round(total), count: count,
+                                                        purchaseDate: purchaseDate, categoryID: categoryID,
+                                                        card: card(cardID), paymentMethod: paymentMethod, calendar: calendar)
+        installmentPlans.append(plan)
+        transactions += items
+        sortTransactions()
+        return plan
+    }
+
+    /// Planı düzenler: geçmiş tarihli taksitler değişmez, kalanlar yeniden üretilir.
+    mutating func updateInstallmentPlan(_ id: UUID, title: String, total: Decimal, count: Int, categoryID: UUID?,
+                                        today: Date = Date(), calendar: Calendar = .turkey) {
+        guard let plan = plan(id) else { return }
+        let existing = transactions.filter { $0.installmentPlanID == id }
+        let (updated, items) = InstallmentService.regenerate(plan: plan, newTitle: title, newTotal: Money.round(total),
+                                                             newCount: count, categoryID: categoryID, existing: existing,
+                                                             card: card(plan.cardID), today: today, calendar: calendar)
+        transactions.removeAll { $0.installmentPlanID == id }
+        transactions += items
+        if let i = installmentPlans.firstIndex(where: { $0.id == id }) { installmentPlans[i] = updated }
+        sortTransactions()
+    }
+
+    /// Planı ve tüm taksitlerini siler.
+    mutating func deleteInstallmentPlan(_ id: UUID) {
+        installmentPlans.removeAll { $0.id == id }
+        transactions.removeAll { $0.installmentPlanID == id }
+    }
+
+    mutating func upsert(_ card: CreditCard) {
+        if let i = cards.firstIndex(where: { $0.id == card.id }) { cards[i] = card } else { cards.append(card) }
+    }
+
+    mutating func deleteCard(_ id: UUID) {
+        cards.removeAll { $0.id == id }
+        for i in transactions.indices where transactions[i].cardID == id { transactions[i].cardID = nil }
+        for i in installmentPlans.indices where installmentPlans[i].cardID == id { installmentPlans[i].cardID = nil }
+        for i in recurringRules.indices where recurringRules[i].cardID == id { recurringRules[i].cardID = nil }
+    }
+
+    mutating func upsert(_ category: ExpenseCategory) {
+        if let i = categories.firstIndex(where: { $0.id == category.id }) {
+            categories[i] = category
+        } else {
+            var c = category
+            c.sortOrder = (categories.map(\.sortOrder).max() ?? 0) + 1
+            categories.append(c)
+        }
+    }
+
+    /// Kullanıcı kategorisini siler; işlemler kategorisiz kalır. Varsayılan kategoriler silinmez, gizlenir.
+    mutating func deleteCategory(_ id: UUID) {
+        guard let c = category(id) else { return }
+        if c.isDefault {
+            if let i = categories.firstIndex(where: { $0.id == id }) { categories[i].isHidden = true }
+            return
+        }
+        categories.removeAll { $0.id == id }
+        for i in transactions.indices where transactions[i].categoryID == id { transactions[i].categoryID = nil }
+        for i in installmentPlans.indices where installmentPlans[i].categoryID == id { installmentPlans[i].categoryID = nil }
+        for i in recurringRules.indices where recurringRules[i].categoryID == id { recurringRules[i].categoryID = nil }
+    }
+
+    mutating func moveCategories(kind: TransactionKind, from source: IndexSet, to destination: Int) {
+        var list = categories.filter { $0.kind == kind }.sorted { $0.sortOrder < $1.sortOrder }
+        let moving = source.sorted().map { list[$0] }
+        for index in source.sorted(by: >) { list.remove(at: index) }
+        let insertAt = destination - source.filter { $0 < destination }.count
+        list.insert(contentsOf: moving, at: max(0, min(insertAt, list.count)))
+        for (order, c) in list.enumerated() {
+            if let i = categories.firstIndex(where: { $0.id == c.id }) { categories[i].sortOrder = order }
+        }
+    }
+
+    mutating func upsert(_ rule: RecurringRule) {
+        if let i = recurringRules.firstIndex(where: { $0.id == rule.id }) {
+            recurringRules[i] = rule
+        } else {
+            recurringRules.append(rule)
+        }
+    }
+
+    /// Kuralı siler; daha önce üretilmiş işlemler kalır.
+    mutating func deleteRecurringRule(_ id: UUID) {
+        recurringRules.removeAll { $0.id == id }
+    }
+
+    /// Bugüne kadar eksik kalan tekrarlayan işlemleri üretir. Üretilen işlem sayısını döner.
+    @discardableResult
+    mutating func generateRecurring(today: Date = Date(), calendar: Calendar = .turkey) -> Int {
+        let (new, rules) = RecurringService.generate(rules: recurringRules, existing: transactions, today: today, calendar: calendar)
+        recurringRules = rules
+        guard !new.isEmpty else { return 0 }
+        transactions += new
+        sortTransactions()
+        return new.count
     }
 
     static func makeDecoder() -> JSONDecoder {
@@ -183,8 +380,8 @@ extension Ledger {
         return encoder
     }
 
-    /// Diskteki veriyi okur. Okunamazsa hata fırlatır; çağıran taraf dosyayı yedeklemeden
-    /// üzerine yazmamalıdır.
+    /// Diskteki veriyi okur (gerekirse sürüm geçişiyle). Okunamazsa hata fırlatır; çağıran taraf
+    /// dosyayı yedeklemeden üzerine yazmamalıdır.
     static func decode(_ data: Data) throws -> Ledger {
         try makeDecoder().decode(Ledger.self, from: data)
     }

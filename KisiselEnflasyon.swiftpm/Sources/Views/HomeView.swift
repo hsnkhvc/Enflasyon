@@ -26,18 +26,24 @@ struct HomeView: View {
                     }
                     actionButtons
                     if store.result.hasResult {
+                        BlendedInflationCard()
                         IndexChartCard()
                         CategoryCard()
+                    }
+                    SpendingChangeCard()
+                    if store.result.hasResult {
                         TopIncreasesCard()
                         if let hidden = store.hiddenIncreases.first, let p = store.product(hidden.productID) {
                             HiddenIncreaseRow(item: hidden, product: p)
                         }
                     }
+                    InflationLinksCard()
                 }
                 .padding()
             }
-            .navigationTitle("Kişisel Enflasyon")
+            .navigationTitle("Enflasyonum")
             .navigationDestination(for: ProductRoute.self) { r in ProductDetailView(productID: r.id) }
+            .navigationDestination(for: ReceiptRoute.self) { r in ReceiptDetailView(receiptID: r.id) }
             .toolbar {
                 if store.result.hasResult {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -272,5 +278,122 @@ struct HiddenIncreaseRow: View {
                 .font(.subheadline)
             Text(Fmt.date(item.date)).font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Fişler, ürünler ve raporlar (eski sekmeler) bu sekmenin altında.
+struct InflationLinksCard: View {
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        Card {
+            NavigationLink { ReceiptsView() } label: {
+                row("Fişler", "doc.text", "\(store.receipts.count)")
+            }
+            Divider()
+            NavigationLink { ProductsView() } label: {
+                row("Ürünler ve fiyatlar", "cart", "\(store.products.count)")
+            }
+            Divider()
+            NavigationLink { ReportsView() } label: {
+                row("Raporlar", "chart.bar.doc.horizontal", nil)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func row(_ title: String, _ symbol: String, _ value: String?) -> some View {
+        HStack {
+            Label(title, systemImage: symbol)
+            Spacer()
+            if let value { Text(value).foregroundStyle(.secondary) }
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Gider ağırlıklı kişisel enflasyon (fiyat verisi olan gruplar, harcama payınla).
+struct BlendedInflationCard: View {
+    @Environment(DataStore.self) private var store
+    @Environment(PremiumStore.self) private var premium
+
+    var body: some View {
+        if let blended = store.blendedInflation {
+            Card {
+                HStack {
+                    Text("Bütçene göre enflasyon").font(.headline)
+                    Spacer()
+                    Text(Fmt.percent(blended.rate))
+                        .font(.title2.bold().monospacedDigit())
+                        .foregroundStyle(Theme.personal)
+                }
+                if premium.isPremium {
+                    ForEach(blended.parts) { part in
+                        HStack {
+                            Text(InflationGroup.title(part.group))
+                            Spacer()
+                            Text("ağırlık \(Fmt.percent(part.weight, digits: 0))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            ChangeBadge(change: part.priceChange)
+                        }
+                    }
+                } else {
+                    Text("Grup ayrıntıları Premium'da.").font(.caption).foregroundStyle(.secondary)
+                }
+                Text(footnote(blended))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func footnote(_ b: BlendedInflation) -> String {
+        var text = "Fiyat değişimi fişlerinden; ağırlıklar son 12 aydaki giderlerinden."
+        if !b.excludedGroups.isEmpty {
+            text += " Fiyat verisi olmadığı için hesaba katılmayanlar: " + b.excludedGroups.map { InflationGroup.title($0) }.joined(separator: ", ") + "."
+        }
+        return text
+    }
+}
+
+/// Kategori harcama değişimi (fiyat + miktar etkisi birlikte).
+struct SpendingChangeCard: View {
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        let month = MonthKey(Date())
+        let changes = store.analytics.spendingChanges(for: month)
+        if !changes.isEmpty {
+            Card {
+                Text("Harcama değişimi").font(.headline)
+                Text(month.longLabel).font(.caption).foregroundStyle(.secondary)
+                ForEach(changes) { c in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(InflationGroup.title(c.group))
+                            Text(sentence(c)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        ChangeBadge(change: c.change)
+                    }
+                }
+                if changes.contains(where: { !$0.isYearly }) {
+                    Text("Yıllık karşılaştırma için 12 ay veri gerekiyor; şimdilik son 3 ayın ortalamasıyla karşılaştırıldı.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text("Bu, fiyat ve miktar etkisini birlikte gösteren harcama değişimidir.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func sentence(_ c: GroupSpendingChange) -> String {
+        let verb = c.change >= 0 ? "arttı" : "azaldı"
+        let reference = c.isYearly ? "geçen yıla göre" : "son 3 ayın ortalamasına göre"
+        return "Harcaman \(reference) \(Fmt.percent(abs(c.change), digits: 0)) \(verb) (\(Fmt.money(c.current)))"
     }
 }

@@ -11,6 +11,8 @@ struct PaywallView: View {
         ("eye.trianglebadge.exclamationmark", "Gizli zam tespiti"),
         ("banknote", "Maaş karşılaştırması"),
         ("tablecells", "Excel'e (CSV) aktarma"),
+        ("creditcard", "Sınırsız kredi kartı (ücretsizde 1 kart)"),
+        ("tag", "Kendi kategorilerini oluşturma"),
     ]
 
     var body: some View {

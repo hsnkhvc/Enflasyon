@@ -3,7 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(DataStore.self) private var store
     @Environment(PremiumStore.self) private var premium
+    @Environment(AppLock.self) private var lock
     @AppStorage("weeklyReminder") private var weeklyReminder = false
+    @AppStorage(CardReminderService.enabledKey) private var cardReminders = false
     @State private var showPaywall = false
     @State private var confirmDeleteAll = false
     @State private var reminderError = false
@@ -26,7 +28,43 @@ struct SettingsView: View {
                     #endif
                 }
 
+                Section("Gider takibi") {
+                    NavigationLink { CategoriesView() } label: { Label("Kategoriler", systemImage: "tag") }
+                    NavigationLink { CardsView() } label: { Label("Kartlar", systemImage: "creditcard") }
+                    NavigationLink { RecurringRulesView() } label: { Label("Tekrarlayan işlemler", systemImage: "repeat") }
+                }
+
                 Section {
+                    Toggle("\(AppLock.methodName) kilidi", isOn: Binding(get: { lock.isEnabled }, set: { on in
+                        Task { await lock.setEnabled(on) }
+                    }))
+                    .disabled(!AppLock.isAvailable)
+                    if let error = lock.errorMessage {
+                        Text(error).font(.footnote).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Güvenlik")
+                } footer: {
+                    Text(AppLock.isAvailable ? "Uygulama arka plana geçince kilitlenir." : "Bu cihazda Face ID veya şifre ayarlı değil.")
+                }
+
+                Section {
+                    LabeledContent("iCloud senkronizasyonu", value: "Kapalı")
+                } footer: {
+                    Text("Bu sürümde veriler yalnızca bu cihazda saklanır ve iPhone yedeğinle birlikte yedeklenir. Cihazlar arası senkronizasyon sonraki bir sürümde gelecek.")
+                }
+
+                Section {
+                    Toggle("Kart son ödeme hatırlatmaları", isOn: $cardReminders)
+                        .onChange(of: cardReminders) { _, on in
+                            Task {
+                                if on, !(await CardReminderService.requestAuthorization()) {
+                                    cardReminders = false
+                                    reminderError = true
+                                }
+                                store.scheduleCardReminders()
+                            }
+                        }
                     Toggle("Haftalık fiş hatırlatması", isOn: $weeklyReminder)
                         .onChange(of: weeklyReminder) { _, on in
                             Task {
@@ -42,9 +80,9 @@ struct SettingsView: View {
                             }
                         }
                 } header: {
-                    Text("Hatırlatma")
+                    Text("Bildirimler")
                 } footer: {
-                    Text(reminderError ? "Bildirim izni verilmedi. Ayarlar uygulamasından açabilirsin." : "Her pazar 18:00'de fişlerini eklemeni hatırlatır.")
+                    Text(reminderError ? "Bildirim izni verilmedi. Ayarlar uygulamasından açabilirsin." : "Kart hatırlatması, son ödeme gününden kartta seçtiğin gün kadar önce 10:00'da gelir. Fiş hatırlatması her pazar 18:00'de.")
                 }
 
                 Section {
@@ -72,6 +110,7 @@ struct SettingsView: View {
                 Section("Veriler") {
                     LabeledContent("Fiş", value: "\(store.receipts.count)")
                     LabeledContent("Ürün", value: "\(store.products.count)")
+                    LabeledContent("İşlem", value: "\(store.transactions.count)")
                     Button("Örnek veri yükle") { store.loadSampleData() }
                     Button("Tüm verileri sil", role: .destructive) { confirmDeleteAll = true }
                 }
@@ -84,7 +123,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Ayarlar")
             .sheet(isPresented: $showPaywall) { PaywallView() }
-            .confirmationDialog("Tüm fişler ve ürünler silinsin mi? Bu işlem geri alınamaz.",
+            .confirmationDialog("Tüm fişler, ürünler ve gelir/gider kayıtları silinsin mi? Bu işlem geri alınamaz.",
                                 isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button("Hepsini sil", role: .destructive) { store.deleteAllData() }
             }
@@ -130,6 +169,7 @@ struct PrivacyView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Verilerin telefonunda kalır").font(.title2.bold())
                 Text("Fiş fotoğrafları ve okunan metinler yalnızca bu cihazda işlenir ve saklanır. Uygulamanın bir sunucusu yoktur; hesap oluşturman gerekmez.")
+                Text("Gelir ve gider kayıtların da yalnızca bu cihazdadır. Kart numarası, IBAN veya hesap numarası hiçbir yerde istenmez ve saklanmaz; kartlar yalnızca verdiğin adla tutulur.")
                 Text("İnternete yalnızca ayda bir yayımlanan TÜFE oranlarını indirmek ve App Store abonelik işlemleri için bağlanılır. Bu isteklerde senin verilerin gönderilmez.")
                 Text("Uygulamayı sildiğinde tüm veriler silinir. Ayarlar > Tüm verileri sil ile istediğin an temizleyebilirsin.")
             }

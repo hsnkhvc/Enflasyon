@@ -8,5 +8,8 @@
 	<!-- Uygulama yalnızca HTTPS (işletim sisteminin standart şifrelemesi) kullanır; App Store Connect şifreleme sorusunu sormaz. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Uygulama kilidi (Ayarlar > Face ID kilidi). -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Harcama verilerini korumak için uygulama kilidinde Face ID kullanılır.</string>
 </dict>
 </plist>

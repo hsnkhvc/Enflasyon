@@ -6,7 +6,7 @@ struct ReportsView: View {
     @Environment(PremiumStore.self) private var premium
 
     var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if !store.result.hasResult {
                     ContentUnavailableView("Rapor için veri az", systemImage: "chart.bar.doc.horizontal",
@@ -39,7 +39,6 @@ struct ReportsView: View {
                 }
             }
             .navigationTitle("Raporlar")
-            .navigationDestination(for: ProductRoute.self) { r in ProductDetailView(productID: r.id) }
         }
     }
 }

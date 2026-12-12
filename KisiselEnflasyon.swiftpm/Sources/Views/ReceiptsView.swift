@@ -11,7 +11,7 @@ struct ReceiptsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 ForEach(grouped, id: \.0) { month, receipts in
                     Section {
@@ -37,7 +37,6 @@ struct ReceiptsView: View {
                 }
             }
             .navigationTitle("Fişler")
-            .navigationDestination(for: ReceiptRoute.self) { r in ReceiptDetailView(receiptID: r.id) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -116,7 +115,6 @@ struct ReceiptDetailView: View {
             }
             .navigationTitle(receipt.market)
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: ProductRoute.self) { r in ProductDetailView(productID: r.id) }
             .confirmationDialog("Bu fiş silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Sil", role: .destructive) {
                     store.deleteReceipt(receipt)
