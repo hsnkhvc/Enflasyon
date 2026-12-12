@@ -17,6 +17,7 @@ struct HomeView: View {
                         EmptyStateCard(receiptCount: store.receipts.count) { flow = .scan }
                         if !store.receipts.isEmpty {
                             CollectingDataCard()
+                            PendingCategoryCard()
                         }
                     }
                     actionButtons
@@ -467,5 +468,50 @@ struct CollectingDataCard: View {
             return "Fişlerin \(first.longLabel) ayından. Kişisel enflasyon, aynı ürünün iki farklı aydaki birim fiyatını karşılaştırır: \(first.adding(1).longLabel) veya sonrasında bu ürünlerden aldığında ilk oran burada görünür."
         }
         return "Farklı aylardan fişlerin var ama aynı ürün iki ayda da alınmamış. Bir ürünü tekrar aldığında oran hesaplanır. Fiş onayında ürünü eskisiyle eşleştirmek (\"Tanındı/Öneri\") hesaba girmesini sağlar."
+    }
+}
+
+/// Oran henüz yokken kategorileri ve harcama paylarını gösterir; zam oranı ilk karşılaştırmada dolar.
+struct PendingCategoryCard: View {
+    @Environment(DataStore.self) private var store
+
+    var rows: [(ProductCategory, Double)] {
+        var spend: [ProductCategory: Double] = [:]
+        for r in store.receipts {
+            for l in r.lines {
+                guard let p = store.product(l.productID) else { continue }
+                spend[p.category, default: 0] += l.totalPrice
+            }
+        }
+        let total = spend.values.reduce(0, +)
+        guard total > 0 else { return [] }
+        return spend.map { ($0.key, $0.value / total) }.sorted { $0.1 > $1.1 }
+    }
+
+    var body: some View {
+        let rows = rows
+        if !rows.isEmpty {
+            Card {
+                Text("Kategorilere göre").font(.headline)
+                ForEach(rows, id: \.0) { row in
+                    HStack {
+                        Label(row.0.title, systemImage: row.0.symbol)
+                        Spacer()
+                        Text("pay \(Fmt.percent(row.1, digits: 0))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("hesaplanıyor")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .foregroundStyle(.secondary)
+                            .background(Color.secondary.opacity(0.12), in: Capsule())
+                    }
+                }
+                Text("Her kategorinin zam oranı, ürünlerini farklı bir ayda tekrar aldığında burada görünür.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
