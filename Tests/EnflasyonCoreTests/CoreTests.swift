@@ -294,3 +294,90 @@ final class FormattingExtraTests: XCTestCase {
         XCTAssertEqual(Fmt.size(0.075, unit: .litre), "75 ml")
     }
 }
+
+/// Gerçek fişlerde karşılaşılan ve daha önce yanlış ayrıştırılan satırlar.
+final class ParserRegressionTests: XCTestCase {
+    func testMetadataKeywordsDoNotDropProducts() {
+        let r = ReceiptParser.parse(lines: [
+            "BIM BIRLESIK MAGAZALAR A.S.",
+            "KASIYER: AYSE",
+            "KAŞAR PEYNİRİ 600 G   %1   *189,50",
+            "KARTON BARDAK 10'LU   %20  *24,90",
+            "POŞET                 %20  *0,50",
+            "TELLİ ÇIRPICI         %20  *59,90",
+            "KASA NO: 3             *0,00",
+            "PUANINIZ               12,00",
+            "TOPLAM                *274,80",
+            "KREDİ KARTI           *274,80",
+        ])
+        XCTAssertEqual(r.items.map(\.rawText), ["KASAR PEYNIRI 600 G", "KARTON BARDAK 10'LU", "POSET", "TELLI CIRPICI"])
+        XCTAssertEqual(r.itemsTotal, r.total ?? 0, accuracy: 0.01)
+    }
+
+    func testProductStartingWithIndIsNotDiscount() {
+        let r = ReceiptParser.parse(lines: [
+            "A101",
+            "SUT 1 LT              %1   *35,00",
+            "INDOMIE NOODLE TAVUK  %10  *15,00",
+            "TOPLAM                *50,00",
+        ])
+        XCTAssertEqual(r.items.count, 2)
+        XCTAssertEqual(r.items[0].totalPrice, 35, accuracy: 0.001)
+        XCTAssertEqual(r.items[1].rawText, "INDOMIE NOODLE TAVUK")
+        XCTAssertEqual(r.items[1].totalPrice, 15, accuracy: 0.001)
+    }
+
+    func testAbbreviatedDiscountStillApplies() {
+        let r = ReceiptParser.parse(lines: [
+            "MIGROS",
+            "CAYKUR RIZE 1 KG      %10  *260,00",
+            "IND. KAMPANYA               20,00",
+            "TOPLAM                *240,00",
+        ])
+        XCTAssertEqual(r.items.count, 1)
+        XCTAssertEqual(r.items[0].totalPrice, 240, accuracy: 0.001)
+    }
+
+    func testDiscountAmountLineInsideItemsDoesNotEndList() {
+        let r = ReceiptParser.parse(lines: [
+            "MIGROS",
+            "CAYKUR RIZE 1 KG      %10  *260,00",
+            "INDIRIM TUTARI             -20,00",
+            "PINAR SUT 1 LT        %1   *34,50",
+            "TOPLAM                *274,50",
+        ])
+        XCTAssertEqual(r.items.count, 2)
+        XCTAssertEqual(r.items[0].totalPrice, 240, accuracy: 0.001)
+        XCTAssertEqual(r.items[1].rawText, "PINAR SUT 1 LT")
+        XCTAssertEqual(r.total ?? 0, 274.5, accuracy: 0.001)
+    }
+
+    func testTutarAtLineStartIsStillATotal() {
+        let r = ReceiptParser.parse(lines: ["SOK MARKETLER", "EKMEK 200 G  %1  *20,00", "TUTAR  *20,00", "NAKIT  *20,00"])
+        XCTAssertEqual(r.items.count, 1)
+    }
+}
+
+final class LedgerDecodingTests: XCTestCase {
+    func testOldFileWithMissingFieldsStillLoads() throws {
+        // Eski veya kısmi bir dosya: aliases, cpi ve version alanları yok.
+        let json = #"{"receipts":[],"products":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Süt","category":"gida","unit":"litre","packageSize":1,"isWeighed":false,"createdAt":"2026-01-01T00:00:00Z"}]}"#
+        let ledger = try Ledger.decode(Data(json.utf8))
+        XCTAssertEqual(ledger.products.count, 1)
+        XCTAssertTrue(ledger.aliases.isEmpty)
+        XCTAssertEqual(ledger.cpi, CPIDefaults.bundled)
+        XCTAssertEqual(ledger.version, 1)
+    }
+
+    func testCorruptFileThrows() {
+        XCTAssertThrowsError(try Ledger.decode(Data("{bozuk".utf8)))
+    }
+
+    func testRoundTripWithSharedCoders() throws {
+        let sample = SampleData.make(months: 2)
+        let ledger = Ledger(receipts: sample.receipts, products: sample.products, aliases: sample.aliases)
+        let back = try Ledger.decode(Ledger.makeEncoder().encode(ledger))
+        XCTAssertEqual(back.receipts.count, ledger.receipts.count)
+        XCTAssertEqual(back.aliases.count, ledger.aliases.count)
+    }
+}

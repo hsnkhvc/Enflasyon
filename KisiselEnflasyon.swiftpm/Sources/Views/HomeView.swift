@@ -11,6 +11,14 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    if let warning = store.dataWarning {
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    }
                     if store.result.hasResult {
                         InflationCard(result: store.result, cpi: store.comparableCPI)
                     } else {

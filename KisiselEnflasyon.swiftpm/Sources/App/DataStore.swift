@@ -10,6 +10,8 @@ final class DataStore {
     private(set) var hiddenIncreases: [HiddenIncrease] = []
     private(set) var statsByProduct: [UUID: ProductPriceStats] = [:]
     var cpiError: String?
+    /// Kayıtlı veri okunamadıysa ana ekranda gösterilecek uyarı.
+    var dataWarning: String?
     var isRefreshingCPI = false
 
     private let fileURL: URL
@@ -160,22 +162,44 @@ final class DataStore {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        if let decoded = try? decoder.decode(Ledger.self, from: data) {
-            ledger = decoded
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        let data: Data
+        do {
+            data = try Data(contentsOf: fileURL)
+        } catch {
+            // Dosya var ama okunamıyor (ör. telefon kilitliyken dosya koruması). Dosya sağlam olabilir:
+            // üzerine yazma, yedekleme de yapma.
+            saveBlocked = true
+            dataWarning = "Kayıtlı verilere şu an erişilemiyor. Uygulamayı kapatıp yeniden aç."
+            return
+        }
+        do {
+            ledger = try Ledger.decode(data)
             // Uygulamayla gelen TÜFE verisini eksik aylar için ekle.
             let known = Set(ledger.cpi.map(\.month))
             ledger.cpi += CPIDefaults.bundled.filter { !known.contains($0.month) }
             ledger.cpi.sort { $0.month < $1.month }
+        } catch {
+            // Okunamayan dosyanın üzerine yazılmasın: önce yedekle, sonra boş veriyle devam et.
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            let backup = fileURL.deletingPathExtension()
+                .appendingPathExtension("okunamayan-\(stamp).json")
+            do {
+                try FileManager.default.moveItem(at: fileURL, to: backup)
+                dataWarning = "Kayıtlı verilerin okunamadı. Eski dosya silinmedi, telefonda yedeklendi (\(backup.lastPathComponent)). Uygulamanın yeni sürümüyle geri yüklenebilir."
+            } catch {
+                // Yedeklenemiyorsa hiçbir şey yazma; veriyi korumak öncelikli.
+                saveBlocked = true
+                dataWarning = "Kayıtlı verilerin okunamadı. Verini korumak için değişiklikler kaydedilmiyor; uygulamayı güncellemeyi dene."
+            }
         }
     }
 
+    /// Okunamayan veri yedeklenemediyse diske yazmayı durdurur.
+    private var saveBlocked = false
+
     private func save() {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(ledger) else { return }
+        guard !saveBlocked, let data = try? Ledger.makeEncoder().encode(ledger) else { return }
         try? data.write(to: fileURL, options: [.atomic, .completeFileProtection])
     }
 

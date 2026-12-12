@@ -9,6 +9,10 @@ struct Ledger: Codable, Sendable {
     var cpi: [CPIReference] = CPIDefaults.bundled
     var cpiUpdatedAt: Date?
 
+    enum CodingKeys: String, CodingKey {
+        case version, receipts, products, aliases, cpi, cpiUpdatedAt
+    }
+
     var isEmpty: Bool { receipts.isEmpty }
 
     func product(_ id: UUID?) -> TrackedProduct? {
@@ -148,5 +152,40 @@ struct Ledger: Codable, Sendable {
         for r in refs { byMonth[r.month] = r }
         cpi = byMonth.values.sorted { $0.month < $1.month }
         cpiUpdatedAt = date
+    }
+}
+
+// MARK: - Dosyadan okuma
+
+extension Ledger {
+    /// Eksik alanlar varsayılan değerle doldurulur; böylece yeni sürümde eklenen bir alan
+    /// eski dosyanın okunmasını engellemez.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        receipts = try c.decodeIfPresent([Receipt].self, forKey: .receipts) ?? []
+        products = try c.decodeIfPresent([TrackedProduct].self, forKey: .products) ?? []
+        aliases = try c.decodeIfPresent([ProductAlias].self, forKey: .aliases) ?? []
+        cpi = try c.decodeIfPresent([CPIReference].self, forKey: .cpi) ?? CPIDefaults.bundled
+        cpiUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .cpiUpdatedAt)
+    }
+
+    static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    static func makeEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+
+    /// Diskteki veriyi okur. Okunamazsa hata fırlatır; çağıran taraf dosyayı yedeklemeden
+    /// üzerine yazmamalıdır.
+    static func decode(_ data: Data) throws -> Ledger {
+        try makeDecoder().decode(Ledger.self, from: data)
     }
 }
