@@ -13,7 +13,7 @@ Market fişlerini okuyup kullanıcının kendi sepetinin enflasyonunu hesaplayan
 | `KisiselEnflasyon.swiftpm/Sources/Services/` | Vision metin tanıma, belge tarayıcı, StoreKit 2, bildirim, TÜFE indirme. |
 | `KisiselEnflasyon.swiftpm/Sources/Views/` | SwiftUI ekranları. |
 | `Package.swift`, `Tests/` | Çekirdeği Linux/macOS'ta test etmek için (`swift test`). |
-| `docs/` | GitHub Pages: `cpi.json` (TÜFE verisi) ve `gizlilik.md` (App Store için gizlilik politikası). |
+| `docs/` | GitHub Pages: `cpi.json` (TÜFE verisi), `gizlilik.md` (gizlilik politikası) ve `TESTFLIGHT.md` (TestFlight rehberi). |
 
 ## iPad'de çalıştırma (Swift Playgrounds)
 
