@@ -40,8 +40,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Xcode sürümü
-        run: xcodebuild -version
+      - name: En yeni Xcode'u seç (App Store için Xcode 26+ gerekli)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          echo "Seçilen: $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk '/^Xcode/{split($2,a,"."); print a[1]}')
+          if [ "$MAJOR" -lt 26 ]; then
+            echo "::error::Bu sunucuda Xcode 26+ yok (en yeni: $XCODE). App Store yüklemesi Xcode 26 SDK ister."
+            exit 1
+          fi
 
       - name: Gizli anahtarları kontrol et
         if: env.DRY_RUN != 'true'
