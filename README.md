@@ -1,0 +1,84 @@
+# Kişisel Enflasyon (iOS)
+
+> "Senin enflasyonun TÜİK'ten farklı. Kaç olduğunu gör."
+
+Market fişlerini okuyup kullanıcının kendi sepetinin enflasyonunu hesaplayan ve resmi TÜFE ile karşılaştıran SwiftUI uygulaması. Sunucu yok: fiş okuma, saklama ve hesaplama tamamen telefonda yapılır.
+
+## Klasörler
+
+| Yol | İçerik |
+| --- | --- |
+| `KisiselEnflasyon.swiftpm/` | Uygulama. iPad'de **Swift Playgrounds** ile ya da Mac'te Xcode ile açılır. |
+| `KisiselEnflasyon.swiftpm/Sources/Core/` | Platformdan bağımsız çekirdek: fiş ayrıştırma, ürün eşleştirme, enflasyon hesabı, biçimlendirme. |
+| `KisiselEnflasyon.swiftpm/Sources/Services/` | Vision metin tanıma, belge tarayıcı, StoreKit 2, bildirim, TÜFE indirme. |
+| `KisiselEnflasyon.swiftpm/Sources/Views/` | SwiftUI ekranları. |
+| `Package.swift`, `Tests/` | Çekirdeği Linux/macOS'ta test etmek için (`swift test`). |
+| `docs/` | GitHub Pages: `cpi.json` (TÜFE verisi) ve `gizlilik.md` (App Store için gizlilik politikası). |
+
+## iPad'de çalıştırma (Swift Playgrounds)
+
+1. Bu depoyu iPad'e indir (GitHub'dan ZIP → Dosyalar uygulamasında aç) ya da Working Copy gibi bir git uygulamasıyla klonla.
+2. `KisiselEnflasyon.swiftpm` klasörüne dokun; Swift Playgrounds'ta açılır.
+3. ▶︎ ile çalıştır. Kamera yalnızca gerçek cihazda çalışır; "Fotoğraflardan seç" veya **Ayarlar > Örnek veri yükle** ile kamerasız deneyebilirsin.
+4. App Store'a göndermek için: Swift Playgrounds > Uygulama Ayarları'nda takım (Apple Developer hesabı) seç, sonra **App Store Connect'e yükle**.
+
+> Swift Playgrounds `Package.swift` dosyasını kendi ayarlarına göre yeniden yazabilir; bu normaldir. Uygulama simgesi şu an yer tutucu; Uygulama Ayarları'ndan değiştir.
+
+## Ekranlar (MVP)
+
+1. **Karşılama**: 3 sayfa tanıtım + haftalık hatırlatma izni
+2. **Özet**: "Senin yıllık enflasyonun %X · TÜFE %Y", endeks grafiği (sen vs TÜFE), kategoriler, en çok zamlananlar, gizli zam uyarısı, paylaşım kartı
+3. **Fiş tara**: VisionKit belge tarayıcı veya fotoğraf → Vision ile cihaz üzerinde metin tanıma
+4. **Ürün onay**: okunan satırlar; "Tanındı / Öneri / Yeni" etiketleri, miktar, paket büyüklüğü, tutar düzeltme; fiş toplamıyla karşılaştırma
+5. **Fişler** ve **Ürünler** listeleri
+6. **Ürün detayı**: birim fiyat geçmişi grafiği, gizli zamlar, alımlar, birleştirme
+7. **Raporlar (Premium)**: aylık oranlar, kategori raporu, maaş karşılaştırması, en çok zamlanan 10 ürün, gizli zamlar, CSV dışa aktarma
+8. **Ayarlar**: abonelik, hatırlatma, TÜFE güncelleme, örnek veri, verileri silme, yöntem ve gizlilik
+
+## Hesaplama
+
+Kişisel enflasyon = birim fiyat değişimlerinin harcama payıyla ağırlıklı ortalaması (Laspeyres), aylık zincirleme:
+
+- Birim fiyat (TL/kg, TL/L, TL/adet) kullanılır; paket küçülmesi (gizli zam) yakalanır.
+- Ağırlıklar: her ürünün son 12 aydaki harcama payı.
+- Bir ay alınmayan ürünün fiyatı kendi kategorisinin ortalama değişimiyle tahmin edilir; 6 aydır alınmayan ürün sepetten çıkar.
+- 12 aydan kısa veride son 3 ayın değişimi yıllığa çevrilir ve ekranda "tahmin" olarak yazılır.
+- OCR hatalarına karşı aylık fiyat oranı 0,33–3 aralığında sınırlanır.
+
+Kod: `Sources/Core/InflationCalculator.swift`. Testler: `Tests/EnflasyonCoreTests/CoreTests.swift`.
+
+## TÜFE verisi (her ay yapılacak)
+
+Uygulama TÜFE oranlarını `https://hsnkhvc.github.io/enflasyon/cpi.json` adresinden indirir (`Sources/Core/CPISeries.swift` içindeki `remoteURL`).
+
+1. GitHub'da depo ayarları > **Pages** > Source: `main` dalı, `/docs` klasörü.
+2. Her ay TÜİK bülteninden sonra `docs/cpi.json` dosyasına yeni ay ekle:
+   ```json
+   { "ay": "2026-10", "yillikGenel": 0.0, "yillikGida": 0.0, "aylikGenel": 0.0, "aylikGida": 0.0 }
+   ```
+   `yillikGenel` zorunlu, diğerleri isteğe bağlı (aylık oran yoksa yıllıktan türetilir).
+
+**Önemli:** Dosyada şimdilik yalnızca analiz belgesindeki Eylül 2026 değeri (%29,73) var. Yayından önce geçmiş ayları TCMB/TÜİK tablosundan doldur; karşılaştırma grafiği ne kadar çok ay olursa o kadar doğru olur.
+
+## Abonelik (StoreKit 2)
+
+App Store Connect'te bir abonelik grubu içinde şu ürünleri oluştur (`Sources/Services/PremiumStore.swift`):
+
+| Ürün kimliği | Önerilen fiyat |
+| --- | --- |
+| `com.hsnkhvc.kisiselenflasyon.premium.aylik` | 59,99 TL / ay |
+| `com.hsnkhvc.kisiselenflasyon.premium.yillik` | 399,99 TL / yıl, 7 gün ücretsiz deneme |
+
+Ürünler tanımlanana kadar abonelik ekranı "yüklenemedi" der; DEBUG derlemede Ayarlar'daki **Geliştirici: Premium'u aç** anahtarıyla premium ekranları denenebilir. Bundle ID (`com.hsnkhvc.kisiselenflasyon`) değişirse ürün kimliklerini de güncelle.
+
+## Test ve derleme
+
+```bash
+swift test          # çekirdek testleri (Linux veya macOS)
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) her push'ta çekirdek testlerini Linux'ta çalıştırır ve uygulamayı macOS'ta iOS simülatörü için derler (Mac'in yoksa "B planı" derleme kontrolü).
+
+## Sonraki sürümler için notlar
+
+Widget, kira/fatura modülü, aile paylaşımı (CloudKit), barkod tarama ve anonim şehir verisi analiz belgesinde listelendi; veri modeli (`Ledger`) bunlara genişletilebilir.

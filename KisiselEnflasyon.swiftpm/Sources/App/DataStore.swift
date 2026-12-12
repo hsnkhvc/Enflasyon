@@ -1,0 +1,206 @@
+import Foundation
+import Observation
+
+/// Uygulama durumu. Veriler yalnızca cihazda, Documents klasöründe JSON olarak tutulur.
+@MainActor
+@Observable
+final class DataStore {
+    private(set) var ledger = Ledger()
+    private(set) var result = InflationResult()
+    private(set) var hiddenIncreases: [HiddenIncrease] = []
+    private(set) var statsByProduct: [UUID: ProductPriceStats] = [:]
+    var cpiError: String?
+    var isRefreshingCPI = false
+
+    private let fileURL: URL
+    private let imagesURL: URL
+
+    init(directory: URL? = nil) {
+        let docs = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        fileURL = docs.appendingPathComponent("kisisel-enflasyon.json")
+        imagesURL = docs.appendingPathComponent("Fisler", isDirectory: true)
+        try? FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
+        load()
+        recompute()
+    }
+
+    // MARK: Okuma kolaylıkları
+
+    var receipts: [Receipt] { ledger.receipts }
+    var products: [TrackedProduct] { ledger.products }
+    var cpiSeries: CPISeries { ledger.cpiSeries }
+    var markets: [String] { ledger.markets }
+
+    func product(_ id: UUID?) -> TrackedProduct? { ledger.product(id) }
+
+    /// Kişisel oranla karşılaştırılabilir TÜFE (kesir).
+    var comparableCPI: Double? { cpiSeries.comparableAnnual(for: result) }
+
+    func pricePoints(for productID: UUID) -> [PricePoint] { ledger.pricePoints(productID: productID) }
+
+    func purchases(of productID: UUID) -> [(receipt: Receipt, line: ReceiptLine)] { ledger.purchases(of: productID) }
+
+    /// Son `months` ayda en çok zamlanan ürünler.
+    func topIncreases(months: Int = 3, limit: Int = 10) -> [(product: TrackedProduct, change: Double)] {
+        ledger.products.compactMap { p -> (TrackedProduct, Double)? in
+            guard let s = ProductPriceStats.make(points: ledger.pricePoints(productID: p.id), windowMonths: months),
+                  let c = s.change else { return nil }
+            return (p, c)
+        }
+        .sorted { $0.1 > $1.1 }
+        .prefix(limit)
+        .map { (product: $0.0, change: $0.1) }
+    }
+
+    /// Ücretsiz sürümün gösterdiği dönem: son 3 ay.
+    var freeWindowStart: MonthKey {
+        (result.latestMonth ?? MonthKey(Date())).adding(-2)
+    }
+
+    // MARK: Değişiklikler
+
+    func commit(_ draft: ReceiptDraft) {
+        var fileName: String?
+        if let data = draft.imageData {
+            let name = UUID().uuidString + ".jpg"
+            if (try? data.write(to: imagesURL.appendingPathComponent(name), options: .atomic)) != nil {
+                fileName = name
+            }
+        }
+        ledger.commit(draft, imageFileName: fileName)
+        changed()
+    }
+
+    func deleteReceipt(_ receipt: Receipt) {
+        if let name = receipt.imageFileName {
+            try? FileManager.default.removeItem(at: imagesURL.appendingPathComponent(name))
+        }
+        ledger.deleteReceipt(receipt.id)
+        changed()
+    }
+
+    func update(_ product: TrackedProduct) {
+        ledger.update(product)
+        changed()
+    }
+
+    func deleteProduct(_ id: UUID) {
+        ledger.deleteProduct(id)
+        changed()
+    }
+
+    func merge(_ source: UUID, into target: UUID) {
+        ledger.merge(source, into: target)
+        changed()
+    }
+
+    func imageURL(for receipt: Receipt) -> URL? {
+        receipt.imageFileName.map { imagesURL.appendingPathComponent($0) }
+    }
+
+    func loadSampleData() {
+        let sample = SampleData.make()
+        ledger.products.append(contentsOf: sample.products)
+        ledger.receipts.append(contentsOf: sample.receipts)
+        ledger.receipts.sort { $0.date > $1.date }
+        ledger.aliases.append(contentsOf: sample.aliases)
+        changed()
+    }
+
+    func deleteAllData() {
+        let cpi = ledger.cpi
+        let updated = ledger.cpiUpdatedAt
+        ledger = Ledger()
+        ledger.cpi = cpi
+        ledger.cpiUpdatedAt = updated
+        try? FileManager.default.removeItem(at: imagesURL)
+        try? FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
+        changed()
+    }
+
+    // MARK: TÜFE
+
+    var cpiUpdatedAt: Date? { ledger.cpiUpdatedAt }
+
+    func refreshCPIIfNeeded() async {
+        if let last = ledger.cpiUpdatedAt, Date().timeIntervalSince(last) < 3 * 86_400 { return }
+        await refreshCPI()
+    }
+
+    func refreshCPI() async {
+        isRefreshingCPI = true
+        defer { isRefreshingCPI = false }
+        do {
+            let refs = try await CPIService.fetch()
+            ledger.mergeCPI(refs)
+            cpiError = nil
+            changed()
+        } catch {
+            cpiError = "TÜFE verisi güncellenemedi. İnternet bağlantını kontrol et."
+        }
+    }
+
+    // MARK: İç işler
+
+    private func changed() {
+        recompute()
+        save()
+    }
+
+    private func recompute() {
+        result = InflationCalculator.compute(points: ledger.pricePoints())
+        hiddenIncreases = HiddenIncrease.detect(in: ledger.packagePurchases())
+        var stats: [UUID: ProductPriceStats] = [:]
+        let all = ledger.pricePoints()
+        let grouped = Dictionary(grouping: all, by: \.productID)
+        for (id, points) in grouped {
+            stats[id] = ProductPriceStats.make(points: points)
+        }
+        statsByProduct = stats
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let decoded = try? decoder.decode(Ledger.self, from: data) {
+            ledger = decoded
+            // Uygulamayla gelen TÜFE verisini eksik aylar için ekle.
+            let known = Set(ledger.cpi.map(\.month))
+            ledger.cpi += CPIDefaults.bundled.filter { !known.contains($0.month) }
+            ledger.cpi.sort { $0.month < $1.month }
+        }
+    }
+
+    private func save() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(ledger) else { return }
+        try? data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+    }
+
+    /// Dışa aktarım için CSV (Excel'de açılır).
+    func exportCSV() -> URL? {
+        var rows = ["Tarih;Market;Fişteki metin;Ürün;Kategori;Miktar;Paket;Birim;Tutar (TL);Birim fiyat"]
+        for r in ledger.receipts.sorted(by: { $0.date < $1.date }) {
+            for l in r.lines {
+                let p = ledger.product(l.productID)
+                let fields = [
+                    Fmt.shortDate(r.date), r.market, l.rawText, p?.name ?? "", p?.category.title ?? "",
+                    Fmt.trimmed(l.quantity, maxDigits: 3), Fmt.trimmed(l.packageSize, maxDigits: 3), l.unit.label,
+                    Fmt.number(l.totalPrice), l.unitPrice.map { Fmt.number($0) } ?? "",
+                ]
+                rows.append(fields.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ";"))
+            }
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("kisisel-enflasyon.csv")
+        // Excel'in Türkçe karakterleri doğru okuması için BOM.
+        let content = "\u{FEFF}" + rows.joined(separator: "\n")
+        do {
+            try content.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "aciklama": "Kişisel Enflasyon uygulamasının indirdiği TÜFE verisi. Oranlar yüzde cinsindendir. Her ay TÜİK bülteninden sonra yeni ay ekleyin. Kaynak: TÜİK / TCMB.",
+  "guncelleme": "2026-12-12",
+  "veriler": [
+    { "ay": "2026-09", "yillikGenel": 29.73 }
+  ]
+}
