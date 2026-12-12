@@ -82,19 +82,45 @@ class Client:
 
 
 def cleanup(client: Client):
-    profiles = client.request("GET", "/profiles?limit=200&include=certificates&fields[profiles]=name,profileType,certificates")
-    removed = 0
+    """Yalnızca bu iş akışının bu uygulama için açtığı CI profillerini siler ve onların sertifikalarını iptal eder.
+
+    Güvenlik kuralları:
+      * Profil adı CI önekiyle başlamalı VE profil bu uygulamanın Bundle ID'sine ait olmalı.
+      * Bir sertifika, CI dışı herhangi bir profilde de kullanılıyorsa iptal EDİLMEZ.
+    """
+    bundle = os.environ["BUNDLE_ID"]
+    data = client.request("GET", "/profiles?limit=200&include=bundleId,certificates"
+                                 "&fields[profiles]=name,profileType,bundleId,certificates"
+                                 "&fields[bundleIds]=identifier")
+    bundle_ids = {i["id"]: i["attributes"].get("identifier") for i in data.get("included", [])
+                  if i["type"] == "bundleIds"}
+
+    def certs_of(p):
+        return {c["id"] for c in (p.get("relationships", {}).get("certificates", {}).get("data") or [])}
+
+    def is_ours(p):
+        bid = (p.get("relationships", {}).get("bundleId", {}).get("data") or {}).get("id")
+        return (p["attributes"]["name"].startswith((PROFILE_PREFIX,) + OLD_PREFIXES)
+                and bundle_ids.get(bid) == bundle)
+
+    ours = [p for p in data.get("data", []) if is_ours(p)]
+    others = [p for p in data.get("data", []) if not is_ours(p)]
+    used_elsewhere = set().union(*(certs_of(p) for p in others)) if others else set()
+
     cert_ids = set()
-    for p in profiles.get("data", []):
-        if not p["attributes"]["name"].startswith((PROFILE_PREFIX,) + OLD_PREFIXES):
-            continue
-        for c in p.get("relationships", {}).get("certificates", {}).get("data", []) or []:
-            cert_ids.add(c["id"])
+    for p in ours:
+        cert_ids |= certs_of(p)
         client.request("DELETE", f"/profiles/{p['id']}")
-        removed += 1
-    for cid in cert_ids:
+    revoked = 0
+    for cid in sorted(cert_ids):
+        if cid in used_elsewhere:
+            print(f"Sertifika {cid} başka bir profilde de kullanılıyor; iptal edilmedi.", file=sys.stderr)
+            continue
         client.request("DELETE", f"/certificates/{cid}")
-    print(f"Temizlik: {removed} eski CI profili silindi, {len(cert_ids)} eski CI sertifikası iptal edildi.", file=sys.stderr)
+        print(f"İptal edildi: sertifika {cid}", file=sys.stderr)
+        revoked += 1
+    print(f"Temizlik: {len(ours)} eski CI profili ({bundle}) silindi, {revoked} eski CI sertifikası iptal edildi.",
+          file=sys.stderr)
 
 
 def create(client: Client, csr_path: str, out_dir: str):
@@ -131,6 +157,7 @@ def create(client: Client, csr_path: str, out_dir: str):
     print(f"PROFILE_NAME={name}")
     print(f"PROFILE_UUID={attrs['uuid']}")
     print(f"CERT_ID={cert_id}")
+    print(f"Oluşturuldu: sertifika {cert_id}, profil {name}", file=sys.stderr)
 
 
 def main():
