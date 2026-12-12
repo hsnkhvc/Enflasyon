@@ -58,8 +58,13 @@ struct AddTransactionView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
+                    TextField(kind == .income ? "Açıklama (ör. Aralık maaşı)" : "Açıklama (ör. Migros haftalık alışveriş)",
+                              text: $note, axis: .vertical)
+                        .lineLimit(1...5)
                 } header: {
                     Text(isEditingPlan ? "Toplam tutar" : "Tutar")
+                } footer: {
+                    Text("Açıklama isteğe bağlı; İşlemler sekmesinde aranabilir.")
                 }
 
                 Section("Kategori") {
@@ -69,7 +74,6 @@ struct AddTransactionView: View {
                 Section {
                     DatePicker(isEditingPlan ? "Alışveriş tarihi" : "Tarih", selection: $date, displayedComponents: .date)
                         .disabled(isEditingPlan)
-                    TextField("Not (isteğe bağlı)", text: $note)
                 }
 
                 if editing?.receiptID == nil && !isEditingPlan {
@@ -234,7 +238,7 @@ struct AddTransactionView: View {
         guard let amount, amount > 0 else { return }
         let category = categoryID ?? store.fallbackCategoryID(kind)
         let card = method == .creditCard ? cardID : nil
-        let title = note.trimmingCharacters(in: .whitespaces)
+        let title = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let plan {
             store.updateInstallmentPlan(plan.id, title: title.isEmpty ? plan.title : title, total: amount,

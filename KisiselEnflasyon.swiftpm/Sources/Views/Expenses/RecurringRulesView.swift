@@ -89,7 +89,7 @@ struct RecurringRuleEditView: View {
                 .listRowInsets(EdgeInsets())
 
                 Section {
-                    TextField("Ad (ör. Kira, Maaş, Netflix)", text: $title)
+                    TextField("Açıklama (ör. Kira, Maaş, Netflix)", text: $title)
                     TextField("Tutar", text: $amountText).keyboardType(.decimalPad)
                 }
                 Section("Kategori") {
@@ -139,7 +139,7 @@ struct RecurringRuleEditView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet", action: save)
-                        .disabled((Money.parse(amountText) ?? 0) <= 0 || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled((Money.parse(amountText) ?? 0) <= 0 || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .keyboardDoneButton()
