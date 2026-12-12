@@ -61,8 +61,9 @@ jobs:
           BUILD=$(( GITHUB_RUN_NUMBER + 1 ))
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           sed -i '' -E "s/bundleVersion: \"[^\"]*\"/bundleVersion: \"$BUILD\"/" "$APP_DIR/Package.swift"
-          if [ -n "$APPLE_TEAM_ID" ]; then
-            sed -i '' -E "s/teamIdentifier: \"[^\"]*\"/teamIdentifier: \"$APPLE_TEAM_ID\"/" "$APP_DIR/Package.swift"
+          TEAM=$(printf '%s' "$APPLE_TEAM_ID" | tr -d '[:space:]')
+          if [ -n "$TEAM" ]; then
+            sed -i '' -E "s/teamIdentifier: \"[^\"]*\"/teamIdentifier: \"$TEAM\"/" "$APP_DIR/Package.swift"
           fi
           grep -E "displayVersion|bundleVersion|teamIdentifier" "$APP_DIR/Package.swift"
           echo "Yapı numarası: $BUILD"
@@ -70,13 +71,37 @@ jobs:
       - name: API anahtarını hazırla
         if: env.DRY_RUN != 'true'
         run: |
-          KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
-          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
-            printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
-          else
-            printf '%s' "$ASC_KEY_P8" | base64 --decode > "$KEY_PATH"
+          # Yapıştırırken eklenen boşluk/satır sonlarını temizle.
+          clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+          KEY_ID=$(clean "$ASC_KEY_ID")
+          ISSUER=$(clean "$ASC_ISSUER_ID")
+          TEAM=$(clean "$APPLE_TEAM_ID")
+          echo "KEY_ID=$KEY_ID" >> "$GITHUB_ENV"
+          echo "ISSUER_ID=$ISSUER" >> "$GITHUB_ENV"
+          echo "TEAM_ID=$TEAM" >> "$GITHUB_ENV"
+          echo "Uzunluklar: key id ${#KEY_ID} (beklenen 10), issuer ${#ISSUER} (beklenen 36), team ${#TEAM} (beklenen 10)"
+
+          mkdir -p "$HOME/private_keys"
+          KEY_PATH="$HOME/private_keys/AuthKey_${KEY_ID}.p8"
+          RAW=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r')
+          if ! printf '%s' "$RAW" | grep -q "BEGIN PRIVATE KEY"; then
+            RAW=$(printf '%s' "$RAW" | tr -d '[:space:]' | base64 --decode 2>/dev/null || true)
           fi
+          # Gövdeyi çıkarıp PEM biçimini yeniden kur (tek satıra yapıştırılmış olsa bile çalışır).
+          BODY=$(printf '%s' "$RAW" | sed -e 's/-----BEGIN PRIVATE KEY-----//' -e 's/-----END PRIVATE KEY-----//' | tr -d '[:space:]')
+          {
+            echo "-----BEGIN PRIVATE KEY-----"
+            printf '%s\n' "$BODY" | fold -w 64
+            echo "-----END PRIVATE KEY-----"
+          } > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
+          echo "Anahtar gövdesi: ${#BODY} karakter (genelde 200 civarı)"
+          if openssl pkey -in "$KEY_PATH" -noout 2>/dev/null; then
+            echo "Anahtar dosyası geçerli (EC özel anahtar)."
+          else
+            echo "::error::ASC_KEY_P8 geçerli bir .p8 anahtarı değil. .p8 dosyasının tüm içeriğini BEGIN/END satırlarıyla birlikte yeniden yapıştır."
+            exit 1
+          fi
           echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
       - name: Arşivle
@@ -91,9 +116,9 @@ jobs:
             SIGNING=(
               -allowProvisioningUpdates
               -authenticationKeyPath "$KEY_PATH"
-              -authenticationKeyID "$ASC_KEY_ID"
-              -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-              DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+              -authenticationKeyID "$KEY_ID"
+              -authenticationKeyIssuerID "$ISSUER_ID"
+              DEVELOPMENT_TEAM="$TEAM_ID"
               CODE_SIGN_STYLE=Automatic
             )
           fi
@@ -133,7 +158,7 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
             <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
             <key>uploadSymbols</key><true/>
             <key>testFlightInternalTestingOnly</key><false/>
@@ -146,8 +171,8 @@ jobs:
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$RUNNER_TEMP/export.log" 2>&1
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" > "$RUNNER_TEMP/export.log" 2>&1
           status=$?
           grep -E "error|Upload|EXPORT|succeeded|failed" "$RUNNER_TEMP/export.log" | sort -u | head -60
           tail -n 20 "$RUNNER_TEMP/export.log"
