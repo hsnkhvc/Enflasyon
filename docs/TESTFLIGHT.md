@@ -134,6 +134,8 @@ TestFlight'taki satın almalar sanal ortamda yapılır ve ücret alınmaz; yenil
 - **Elle:** Actions > **TestFlight** > Run workflow (dal: `main`). "Deneme" kutusu işaretliyse yalnızca imzasız arşiv yapılır, yükleme olmaz.
 - **Etiketle:** `git tag v1.0.1 && git push origin v1.0.1`
 
+İmzalama: iş akışı her çalıştırmada API anahtarıyla bir **Apple Distribution** sertifikası ve `CI AppStore …` adlı bir App Store profili oluşturur. Bir önceki çalıştırmanınkileri de iptal eder; böylece hesapta en fazla bir CI sertifikası kalır. Apple her sertifika oluşturma ve iptalde e-posta gönderir; bu normaldir. Yüklenmiş yapılar bundan etkilenmez.
+
 Yapı numarası otomatik verilir: iş akışı çalıştırma sayısı + 1. Sürüm numarası (`displayVersion`) `KisiselEnflasyon.swiftpm/Package.swift` içinden gelir; yeni bir mağaza sürümü için onu elle artır.
 
 Yükleme bitince 4. adımdaki şifreleme sorusunu App Store Connect'te yanıtla; ardından yapı test gruplarına eklenebilir.
