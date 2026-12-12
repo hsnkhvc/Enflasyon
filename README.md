@@ -52,13 +52,13 @@ Kod: `Sources/Core/InflationCalculator.swift`. Testler: `Tests/EnflasyonCoreTest
 Uygulama TÜFE oranlarını `https://hsnkhvc.github.io/Enflasyon/cpi.json` adresinden indirir (`Sources/Core/CPISeries.swift` içindeki `remoteURL`).
 
 1. GitHub'da depo ayarları > **Pages** > Source: `main` dalı, `/docs` klasörü.
-2. Her ay TÜİK bülteninden sonra `docs/cpi.json` dosyasına yeni ay ekle:
-   ```json
-   { "ay": "2026-10", "yillikGenel": 0.0, "yillikGida": 0.0, "aylikGenel": 0.0, "aylikGida": 0.0 }
+2. Her ay TÜİK bülteninden sonra (ayın 3'ü civarı) TCMB tablosundan güncelle:
+   ```bash
+   python3 scripts/update_cpi.py --swift   # docs/cpi.json + uygulamadaki yedek veri
    ```
-   `yillikGenel` zorunlu, diğerleri isteğe bağlı (aylık oran yoksa yıllıktan türetilir).
+   Sonra commit edip `main`'e gönder; uygulamalar yeni veriyi birkaç gün içinde indirir. Yedek veriyi (`--swift`) yalnızca yeni bir uygulama sürümü yüklerken güncellemen yeterli.
 
-**Önemli:** Dosyada şimdilik yalnızca analiz belgesindeki Eylül 2026 değeri (%29,73) var. Yayından önce geçmiş ayları TCMB/TÜİK tablosundan doldur; karşılaştırma grafiği ne kadar çok ay olursa o kadar doğru olur.
+Dosyada Ocak 2024 – Kasım 2026 arası **genel TÜFE** (yıllık ve aylık) var. Gıda TÜFE'si (`yillikGida`, `aylikGida`) isteğe bağlı; TÜİK bülteninden elle eklenebilir, betik bu alanları korur.
 
 ## Abonelik (StoreKit 2)
 

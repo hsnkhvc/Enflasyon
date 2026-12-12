@@ -1,7 +1,182 @@
 {
-  "aciklama": "Kişisel Enflasyon uygulamasının indirdiği TÜFE verisi. Oranlar yüzde cinsindendir. Her ay TÜİK bülteninden sonra yeni ay ekleyin. Kaynak: TÜİK / TCMB.",
+  "aciklama": "Kişisel Enflasyon uygulamasının indirdiği TÜFE verisi (yüzde). Genel TÜFE: TCMB Tüketici Fiyatları tablosu (TÜİK verisi). scripts/update_cpi.py ile güncellenir.",
   "guncelleme": "2026-12-12",
   "veriler": [
-    { "ay": "2026-09", "yillikGenel": 29.73 }
-  ]
+    {
+      "ay": "2024-01",
+      "yillikGenel": 64.86,
+      "aylikGenel": 6.7
+    },
+    {
+      "ay": "2024-02",
+      "yillikGenel": 67.07,
+      "aylikGenel": 4.53
+    },
+    {
+      "ay": "2024-03",
+      "yillikGenel": 68.5,
+      "aylikGenel": 3.16
+    },
+    {
+      "ay": "2024-04",
+      "yillikGenel": 69.8,
+      "aylikGenel": 3.18
+    },
+    {
+      "ay": "2024-05",
+      "yillikGenel": 75.45,
+      "aylikGenel": 3.37
+    },
+    {
+      "ay": "2024-06",
+      "yillikGenel": 71.6,
+      "aylikGenel": 1.64
+    },
+    {
+      "ay": "2024-07",
+      "yillikGenel": 61.78,
+      "aylikGenel": 3.23
+    },
+    {
+      "ay": "2024-08",
+      "yillikGenel": 51.97,
+      "aylikGenel": 2.47
+    },
+    {
+      "ay": "2024-09",
+      "yillikGenel": 49.38,
+      "aylikGenel": 2.97
+    },
+    {
+      "ay": "2024-10",
+      "yillikGenel": 48.58,
+      "aylikGenel": 2.88
+    },
+    {
+      "ay": "2024-11",
+      "yillikGenel": 47.09,
+      "aylikGenel": 2.24
+    },
+    {
+      "ay": "2024-12",
+      "yillikGenel": 44.38,
+      "aylikGenel": 1.03
+    },
+    {
+      "ay": "2025-01",
+      "yillikGenel": 42.12,
+      "aylikGenel": 5.03
+    },
+    {
+      "ay": "2025-02",
+      "yillikGenel": 39.05,
+      "aylikGenel": 2.27
+    },
+    {
+      "ay": "2025-03",
+      "yillikGenel": 38.1,
+      "aylikGenel": 2.46
+    },
+    {
+      "ay": "2025-04",
+      "yillikGenel": 37.86,
+      "aylikGenel": 3.0
+    },
+    {
+      "ay": "2025-05",
+      "yillikGenel": 35.41,
+      "aylikGenel": 1.53
+    },
+    {
+      "ay": "2025-06",
+      "yillikGenel": 35.05,
+      "aylikGenel": 1.37
+    },
+    {
+      "ay": "2025-07",
+      "yillikGenel": 33.52,
+      "aylikGenel": 2.06
+    },
+    {
+      "ay": "2025-08",
+      "yillikGenel": 32.95,
+      "aylikGenel": 2.04
+    },
+    {
+      "ay": "2025-09",
+      "yillikGenel": 33.29,
+      "aylikGenel": 3.23
+    },
+    {
+      "ay": "2025-10",
+      "yillikGenel": 32.87,
+      "aylikGenel": 2.55
+    },
+    {
+      "ay": "2025-11",
+      "yillikGenel": 31.07,
+      "aylikGenel": 0.87
+    },
+    {
+      "ay": "2025-12",
+      "yillikGenel": 30.89,
+      "aylikGenel": 0.89
+    },
+    {
+      "ay": "2026-01",
+      "yillikGenel": 30.65,
+      "aylikGenel": 4.84
+    },
+    {
+      "ay": "2026-02",
+      "yillikGenel": 31.53,
+      "aylikGenel": 2.96
+    },
+    {
+      "ay": "2026-03",
+      "yillikGenel": 30.87,
+      "aylikGenel": 1.94
+    },
+    {
+      "ay": "2026-04",
+      "yillikGenel": 32.37,
+      "aylikGenel": 4.18
+    },
+    {
+      "ay": "2026-05",
+      "yillikGenel": 32.61,
+      "aylikGenel": 1.71
+    },
+    {
+      "ay": "2026-06",
+      "yillikGenel": 32.11,
+      "aylikGenel": 0.99
+    },
+    {
+      "ay": "2026-07",
+      "yillikGenel": 31.75,
+      "aylikGenel": 1.78
+    },
+    {
+      "ay": "2026-08",
+      "yillikGenel": 31.51,
+      "aylikGenel": 1.84
+    },
+    {
+      "ay": "2026-09",
+      "yillikGenel": 29.73,
+      "aylikGenel": 1.84
+    },
+    {
+      "ay": "2026-10",
+      "yillikGenel": 29.77,
+      "aylikGenel": 2.58
+    },
+    {
+      "ay": "2026-11",
+      "yillikGenel": 30.08,
+      "aylikGenel": 1.11
+    }
+  ],
+  "kaynak": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari"
 }

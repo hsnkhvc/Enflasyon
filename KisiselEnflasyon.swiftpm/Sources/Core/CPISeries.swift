@@ -5,10 +5,43 @@ enum CPIDefaults {
     static let remoteURL = URL(string: "https://hsnkhvc.github.io/Enflasyon/cpi.json")!
 
     /// Uygulamayla gelen yedek veri. Güncel değerler uzaktaki JSON'dan alınır.
-    /// Kaynak: TCMB/TÜİK. Yayından önce TCMB tablosundan kontrol edin.
+    /// Kaynak: TCMB Tüketici Fiyatları tablosu (TÜİK). scripts/update_cpi.py --swift ile güncellenir.
     static let bundled: [CPIReference] = [
-        CPIReference(month: MonthKey(year: 2026, month: 9), annualGeneral: 29.73,
-                     annualFood: nil, monthlyGeneral: nil, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 1), annualGeneral: 64.86, annualFood: nil, monthlyGeneral: 6.7, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 2), annualGeneral: 67.07, annualFood: nil, monthlyGeneral: 4.53, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 3), annualGeneral: 68.5, annualFood: nil, monthlyGeneral: 3.16, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 4), annualGeneral: 69.8, annualFood: nil, monthlyGeneral: 3.18, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 5), annualGeneral: 75.45, annualFood: nil, monthlyGeneral: 3.37, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 6), annualGeneral: 71.6, annualFood: nil, monthlyGeneral: 1.64, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 7), annualGeneral: 61.78, annualFood: nil, monthlyGeneral: 3.23, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 8), annualGeneral: 51.97, annualFood: nil, monthlyGeneral: 2.47, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 9), annualGeneral: 49.38, annualFood: nil, monthlyGeneral: 2.97, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 10), annualGeneral: 48.58, annualFood: nil, monthlyGeneral: 2.88, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 11), annualGeneral: 47.09, annualFood: nil, monthlyGeneral: 2.24, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2024, month: 12), annualGeneral: 44.38, annualFood: nil, monthlyGeneral: 1.03, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 1), annualGeneral: 42.12, annualFood: nil, monthlyGeneral: 5.03, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 2), annualGeneral: 39.05, annualFood: nil, monthlyGeneral: 2.27, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 3), annualGeneral: 38.1, annualFood: nil, monthlyGeneral: 2.46, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 4), annualGeneral: 37.86, annualFood: nil, monthlyGeneral: 3.0, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 5), annualGeneral: 35.41, annualFood: nil, monthlyGeneral: 1.53, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 6), annualGeneral: 35.05, annualFood: nil, monthlyGeneral: 1.37, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 7), annualGeneral: 33.52, annualFood: nil, monthlyGeneral: 2.06, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 8), annualGeneral: 32.95, annualFood: nil, monthlyGeneral: 2.04, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 9), annualGeneral: 33.29, annualFood: nil, monthlyGeneral: 3.23, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 10), annualGeneral: 32.87, annualFood: nil, monthlyGeneral: 2.55, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 11), annualGeneral: 31.07, annualFood: nil, monthlyGeneral: 0.87, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2025, month: 12), annualGeneral: 30.89, annualFood: nil, monthlyGeneral: 0.89, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 1), annualGeneral: 30.65, annualFood: nil, monthlyGeneral: 4.84, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 2), annualGeneral: 31.53, annualFood: nil, monthlyGeneral: 2.96, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 3), annualGeneral: 30.87, annualFood: nil, monthlyGeneral: 1.94, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 4), annualGeneral: 32.37, annualFood: nil, monthlyGeneral: 4.18, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 5), annualGeneral: 32.61, annualFood: nil, monthlyGeneral: 1.71, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 6), annualGeneral: 32.11, annualFood: nil, monthlyGeneral: 0.99, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 7), annualGeneral: 31.75, annualFood: nil, monthlyGeneral: 1.78, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 8), annualGeneral: 31.51, annualFood: nil, monthlyGeneral: 1.84, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 9), annualGeneral: 29.73, annualFood: nil, monthlyGeneral: 1.84, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 10), annualGeneral: 29.77, annualFood: nil, monthlyGeneral: 2.58, monthlyFood: nil),
+        CPIReference(month: MonthKey(year: 2026, month: 11), annualGeneral: 30.08, annualFood: nil, monthlyGeneral: 1.11, monthlyFood: nil),
     ]
 }
 
