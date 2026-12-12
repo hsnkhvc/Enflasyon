@@ -51,8 +51,11 @@ jobs:
             sips -Z 640 "$RUNNER_TEMP/$name.png" > /dev/null
             echo "SHOT $name $(base64 -i "$RUNNER_TEMP/$name.png" | tr -d '\n')"
           }
+          fresh() { xcrun simctl uninstall "$UDID" $BID || true; xcrun simctl install "$UDID" "$APP"; }
           run bos-enflasyon -tab inflation
           run bos-ozet -tab summary
+          run tekay-enflasyon -tab inflation -sampleData YES -sampleMonths 1
+          fresh
           run ornek-enflasyon -tab inflation -sampleData YES
           run ornek-ozet -tab summary
           run ornek-islemler -tab transactions

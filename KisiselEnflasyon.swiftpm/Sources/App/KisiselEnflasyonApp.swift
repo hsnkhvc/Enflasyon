@@ -26,7 +26,10 @@ struct KisiselEnflasyonApp: App {
             .task {
                 #if DEBUG
                 // Simülatör testleri için: -sampleData YES ile örnek veri yüklenir.
-                if UserDefaults.standard.bool(forKey: "sampleData"), store.receipts.isEmpty { store.loadSampleData() }
+                if UserDefaults.standard.bool(forKey: "sampleData"), store.receipts.isEmpty {
+                    let months = UserDefaults.standard.integer(forKey: "sampleMonths")
+                    store.loadSampleData(months: months > 0 ? months : 14)
+                }
                 #endif
                 await premium.start()
                 await store.refreshCPIIfNeeded()

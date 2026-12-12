@@ -98,13 +98,13 @@ final class DataStore {
         receipt.imageFileName.map { imagesURL.appendingPathComponent($0) }
     }
 
-    func loadSampleData() {
-        let sample = SampleData.make()
+    func loadSampleData(months: Int = 14) {
+        let sample = SampleData.make(months: months)
         ledger.products.append(contentsOf: sample.products)
         ledger.receipts.append(contentsOf: sample.receipts)
         ledger.receipts.sort { $0.date > $1.date }
         ledger.aliases.append(contentsOf: sample.aliases)
-        ledger.transactions.append(contentsOf: SampleData.transactions())
+        ledger.transactions.append(contentsOf: SampleData.transactions(months: months))
         ledger.syncReceiptTransactions()
         changed()
     }

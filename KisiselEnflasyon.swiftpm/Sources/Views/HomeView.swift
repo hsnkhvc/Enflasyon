@@ -15,6 +15,9 @@ struct HomeView: View {
                         InflationCard(result: store.result, cpi: store.comparableCPI)
                     } else {
                         EmptyStateCard(receiptCount: store.receipts.count) { flow = .scan }
+                        if !store.receipts.isEmpty {
+                            CollectingDataCard()
+                        }
                     }
                     actionButtons
                     if store.result.hasResult {
@@ -387,5 +390,76 @@ struct SpendingChangeCard: View {
         let verb = c.change >= 0 ? "arttı" : "azaldı"
         let reference = c.isYearly ? "geçen yıla göre" : "son 3 ayın ortalamasına göre"
         return "Harcaman \(reference) \(Fmt.percent(abs(c.change), digits: 0)) \(verb) (\(Fmt.money(c.current)))"
+    }
+}
+
+/// Henüz oran hesaplanamadığında (tek ay veya ortak ürün yok) toplanan veriyi gösterir.
+struct CollectingDataCard: View {
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        let months = Set(store.receipts.map { MonthKey($0.date) }).sorted()
+        let tracked = store.products
+            .compactMap { p -> (TrackedProduct, ReceiptLine, Date)? in
+                guard let last = store.purchases(of: p.id).first else { return nil }
+                return (p, last.line, last.receipt.date)
+            }
+            .sorted { $0.2 > $1.2 }
+        Card {
+            Text("Veri toplanıyor").font(.headline)
+            HStack(spacing: 12) {
+                stat("\(store.receipts.count)", "fiş")
+                stat("\(tracked.count)", "ürün")
+                stat("\(months.count)", months.count == 1 ? "ay" : "farklı ay")
+            }
+            Text(message(months: months))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if !tracked.isEmpty {
+                Divider()
+                Text("Takip edilen fiyatlar").font(.subheadline.weight(.semibold))
+                ForEach(tracked.prefix(8), id: \.0.id) { item in
+                    NavigationLink(value: ProductRoute(id: item.0.id)) {
+                        HStack {
+                            Text(item.0.name).lineLimit(1)
+                            Spacer()
+                            Text(Fmt.unitPrice(item.1.unitPrice, unit: item.0.unit))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if tracked.count > 8 {
+                    Text("ve \(tracked.count - 8) ürün daha (Ürünler ve fiyatlar).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let latest = store.cpiSeries.latest {
+                Divider()
+                Text("Resmî yıllık TÜFE (\(latest.month.longLabel)): \(Fmt.percent(latest.annualGeneral / 100))")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.cpi)
+            }
+        }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.title2.bold().monospacedDigit())
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func message(months: [MonthKey]) -> String {
+        guard let first = months.first else { return "" }
+        if months.count == 1 {
+            return "Fişlerin \(first.longLabel) ayından. Kişisel enflasyon, aynı ürünün iki farklı aydaki birim fiyatını karşılaştırır: \(first.adding(1).longLabel) veya sonrasında bu ürünlerden aldığında ilk oran burada görünür."
+        }
+        return "Farklı aylardan fişlerin var ama aynı ürün iki ayda da alınmamış. Bir ürünü tekrar aldığında oran hesaplanır. Fiş onayında ürünü eskisiyle eşleştirmek (\"Tanındı/Öneri\") hesaba girmesini sağlar."
     }
 }
