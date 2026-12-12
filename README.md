@@ -49,7 +49,7 @@ Kod: `Sources/Core/InflationCalculator.swift`. Testler: `Tests/EnflasyonCoreTest
 
 ## TÜFE verisi (her ay yapılacak)
 
-Uygulama TÜFE oranlarını `https://hsnkhvc.github.io/enflasyon/cpi.json` adresinden indirir (`Sources/Core/CPISeries.swift` içindeki `remoteURL`).
+Uygulama TÜFE oranlarını `https://hsnkhvc.github.io/Enflasyon/cpi.json` adresinden indirir (`Sources/Core/CPISeries.swift` içindeki `remoteURL`).
 
 1. GitHub'da depo ayarları > **Pages** > Source: `main` dalı, `/docs` klasörü.
 2. Her ay TÜİK bülteninden sonra `docs/cpi.json` dosyasına yeni ay ekle:

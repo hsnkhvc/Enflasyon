@@ -2,7 +2,7 @@ import Foundation
 
 enum CPIDefaults {
     /// GitHub Pages'te yayınlanan TÜFE dosyası (repo'daki docs/cpi.json).
-    static let remoteURL = URL(string: "https://hsnkhvc.github.io/enflasyon/cpi.json")!
+    static let remoteURL = URL(string: "https://hsnkhvc.github.io/Enflasyon/cpi.json")!
 
     /// Uygulamayla gelen yedek veri. Güncel değerler uzaktaki JSON'dan alınır.
     /// Kaynak: TCMB/TÜİK. Yayından önce TCMB tablosundan kontrol edin.
