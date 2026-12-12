@@ -24,6 +24,27 @@ Market fişlerini okuyup kullanıcının kendi sepetinin enflasyonunu hesaplayan
 
 > Swift Playgrounds `Package.swift` dosyasını kendi ayarlarına göre yeniden yazabilir; bu normaldir. Uygulama simgesi şu an yer tutucu; Uygulama Ayarları'ndan değiştir.
 
+## Sekmeler
+
+`Özet | İşlemler | ➕ | Enflasyonum | Ayarlar`
+
+- **Özet**: ay seçici, gelir/gider/kalan, kategori halka grafiği, yaklaşan kart ödemeleri ve taksitler, Enflasyonum kartı, son işlemler
+- **İşlemler**: günlere göre gruplu liste, günlük toplam, arama, filtre (tür, kategori, kart, tarih), kaydırarak sil/düzenle
+- **➕**: gelir/gider ekleme (tutar + kategori + Kaydet), taksit (2–36), tekrarlayan işlem; fiş tarama kısayolu
+- **Enflasyonum**: fiş/ürün tabanlı kişisel enflasyon, bütçe ağırlıklı enflasyon, kategori harcama değişimi; Fişler, Ürünler, Raporlar buradan açılır
+- **Ayarlar**: kategoriler, kartlar, tekrarlayan işlemler, Face ID kilidi, bildirimler
+
+Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
+
+### Gider takibi kuralları
+
+- Tutarlar `Decimal`; ekranda `₺1.234,56`.
+- Taksit: toplam / n kuruşa yuvarlanır, fark ilk taksite eklenir. Kartlı alışverişte taksitler ekstre kesim tarihlerine düşer; kesimden sonraki alışverişin ilk taksiti sonraki ekstreye yazılır. Plan düzenlenince geçmiş taksitler değişmez.
+- Kart dönemi: önceki kesim günü + 1 → bu ayın kesim günü; ayda olmayan gün ayın son günü olur.
+- Tekrarlayan işlemler uygulama her öne geldiğinde üretilir; aynı kural + gün için ikinci kayıt oluşmaz.
+- Her fiş otomatik olarak "Market" gideri olur; fiş silinince gider de silinir.
+- Veri dosyası şema sürümü 2: eski (sürüm 1) dosyalar kayıpsız okunur, mevcut fişler için gider kaydı oluşturulur. Okunamayan dosya üzerine yazılmadan önce yedeklenir.
+
 ## Ekranlar (MVP)
 
 1. **Karşılama**: 3 sayfa tanıtım + haftalık hatırlatma izni
@@ -81,4 +102,4 @@ GitHub Actions (`.github/workflows/ci.yml`) her push'ta çekirdek testlerini Lin
 
 ## Sonraki sürümler için notlar
 
-Widget, kira/fatura modülü, aile paylaşımı (CloudKit), barkod tarama ve anonim şehir verisi analiz belgesinde listelendi; veri modeli (`Ledger`) bunlara genişletilebilir.
+Widget, iCloud senkronizasyonu (CloudKit), Apple Pay işlemlerini Kestirmeler ile alma, bütçe limitleri, aile paylaşımı, barkod tarama ve anonim şehir verisi analiz belgesinde listelendi; veri modeli (`Ledger`) bunlara genişletilebilir.

@@ -36,9 +36,28 @@ enum Fmt {
         number(abs(fraction * 100), digits: 1) + " puan"
     }
 
+    /// 1249.9 → "₺1.249,90", -5 → "-₺5,00"
     static func tl(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        let text = number(abs(value))
+        return (value < 0 && text != "0,00" ? "-₺" : "₺") + text
+    }
+
+    /// Decimal tutar: ₺1.234,56
+    static func money(_ value: Decimal?) -> String {
         guard let value else { return "—" }
-        return number(value) + " TL"
+        return tl(Money.double(Money.round(value)))
+    }
+
+    /// İşaretli tutar: gelir "+₺100,00", gider "-₺100,00".
+    static func signedMoney(_ value: Decimal) -> String {
+        (value > 0 ? "+" : "") + money(value)
+    }
+
+    /// Düzenleme alanı için: 1234.5 → "1234,50"
+    static func editable(_ value: Decimal) -> String {
+        guard value != 0 else { return "" }
+        return number(Money.double(value)).replacingOccurrences(of: ".", with: "")
     }
 
     static func unitPrice(_ value: Double?, unit: UnitKind) -> String {

@@ -104,6 +104,8 @@ final class DataStore {
         ledger.receipts.append(contentsOf: sample.receipts)
         ledger.receipts.sort { $0.date > $1.date }
         ledger.aliases.append(contentsOf: sample.aliases)
+        ledger.transactions.append(contentsOf: SampleData.transactions())
+        ledger.syncReceiptTransactions()
         changed()
     }
 
@@ -145,6 +147,7 @@ final class DataStore {
     private func changed() {
         recompute()
         save()
+        scheduleCardReminders()
     }
 
     private func recompute() {
@@ -169,6 +172,12 @@ final class DataStore {
             let known = Set(ledger.cpi.map(\.month))
             ledger.cpi += CPIDefaults.bundled.filter { !known.contains($0.month) }
             ledger.cpi.sort { $0.month < $1.month }
+            // Sürüm geçişi (ör. gider takibinin eklenmesi) yapıldıysa yeni biçimde hemen kaydet.
+            save()
+        } else {
+            // Okunamayan dosyanın üzerine yazmamak için yedeğini al.
+            let backup = fileURL.deletingPathExtension().appendingPathExtension("yedek-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.copyItem(at: fileURL, to: backup)
         }
     }
 
@@ -201,6 +210,123 @@ final class DataStore {
             return url
         } catch {
             return nil
+        }
+    }
+
+    // MARK: - Gider takibi
+
+    var transactions: [MoneyTransaction] { ledger.transactions }
+    var cards: [CreditCard] { ledger.cards }
+    var recurringRules: [RecurringRule] { ledger.recurringRules }
+    var analytics: ExpenseAnalytics { ledger.analytics }
+
+    func categories(_ kind: TransactionKind, includeHidden: Bool = false) -> [ExpenseCategory] {
+        ledger.categories.filter { $0.kind == kind && (includeHidden || !$0.isHidden) }.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    func category(_ id: UUID?) -> ExpenseCategory? { ledger.category(id) }
+    func card(_ id: UUID?) -> CreditCard? { ledger.card(id) }
+    func plan(_ id: UUID?) -> InstallmentPlan? { ledger.plan(id) }
+    func transaction(_ id: UUID) -> MoneyTransaction? { ledger.transactions.first { $0.id == id } }
+    func receipt(_ id: UUID?) -> Receipt? { id.flatMap { id in ledger.receipts.first { $0.id == id } } }
+
+    /// Kategori seçilmediğinde kullanılan "Diğer" kategorisi.
+    func fallbackCategoryID(_ kind: TransactionKind) -> UUID? {
+        let key = kind == .expense ? "diger" : "digergelir"
+        return ledger.categories.first { $0.defaultKey == key }?.id ?? categories(kind).first?.id
+    }
+
+    func save(_ transaction: MoneyTransaction) {
+        ledger.upsert(transaction)
+        changed()
+    }
+
+    func deleteTransaction(_ id: UUID) {
+        if let t = transaction(id), let receipt = receipt(t.receiptID), let name = receipt.imageFileName {
+            try? FileManager.default.removeItem(at: imagesURL.appendingPathComponent(name))
+        }
+        ledger.deleteTransaction(id)
+        changed()
+    }
+
+    func addInstallmentPlan(title: String, total: Decimal, count: Int, purchaseDate: Date,
+                            categoryID: UUID?, cardID: UUID?, paymentMethod: PaymentMethod) {
+        ledger.addInstallmentPlan(title: title, total: total, count: count, purchaseDate: purchaseDate,
+                                  categoryID: categoryID, cardID: cardID, paymentMethod: paymentMethod)
+        changed()
+    }
+
+    func updateInstallmentPlan(_ id: UUID, title: String, total: Decimal, count: Int, categoryID: UUID?) {
+        ledger.updateInstallmentPlan(id, title: title, total: total, count: count, categoryID: categoryID)
+        changed()
+    }
+
+    func deleteInstallmentPlan(_ id: UUID) {
+        ledger.deleteInstallmentPlan(id)
+        changed()
+    }
+
+    func save(_ card: CreditCard) {
+        ledger.upsert(card)
+        changed()
+    }
+
+    func deleteCard(_ id: UUID) {
+        ledger.deleteCard(id)
+        changed()
+    }
+
+    func save(_ category: ExpenseCategory) {
+        ledger.upsert(category)
+        changed()
+    }
+
+    func deleteCategory(_ id: UUID) {
+        ledger.deleteCategory(id)
+        changed()
+    }
+
+    func moveCategories(_ kind: TransactionKind, from source: IndexSet, to destination: Int) {
+        ledger.moveCategories(kind: kind, from: source, to: destination)
+        changed()
+    }
+
+    /// Yeni kural kaydedilince bugüne kadarki tekrarları da üretir.
+    func save(_ rule: RecurringRule) {
+        ledger.upsert(rule)
+        ledger.generateRecurring()
+        changed()
+    }
+
+    func deleteRecurringRule(_ id: UUID) {
+        ledger.deleteRecurringRule(id)
+        changed()
+    }
+
+    /// Uygulama her öne geldiğinde çağrılır.
+    func generateRecurring() {
+        let before = ledger.recurringRules
+        if ledger.generateRecurring() > 0 || before != ledger.recurringRules {
+            changed()
+        }
+    }
+
+    /// Gider ağırlıklı kişisel enflasyon (fiyat verisi olan gruplar).
+    var blendedInflation: BlendedInflation? {
+        ExpenseAnalytics.blend(weights: analytics.groupWeights(endingAt: Date(), months: 12),
+                               priceChanges: ExpenseAnalytics.groupPriceChanges(from: result))
+    }
+
+    private var reminderTask: Task<Void, Never>?
+
+    func scheduleCardReminders() {
+        reminderTask?.cancel()
+        let cards = ledger.cards
+        let transactions = ledger.transactions
+        reminderTask = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await CardReminderService.reschedule(cards: cards, transactions: transactions)
         }
     }
 }

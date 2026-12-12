@@ -269,7 +269,7 @@ final class LedgerTests: XCTestCase {
     func testFormatting() {
         XCTAssertEqual(Fmt.percent(0.2973), "%29,7")
         XCTAssertEqual(Fmt.signedPercent(-0.031), "-%3,1")
-        XCTAssertEqual(Fmt.tl(1249.9), "1.249,90 TL")
+        XCTAssertEqual(Fmt.tl(1249.9), "₺1.249,90")
         XCTAssertEqual(Fmt.size(0.5, unit: .kg), "500 g")
         XCTAssertEqual(Fmt.size(1.5, unit: .litre), "1,5 L")
     }
