@@ -1,0 +1,19 @@
+name: Diag (geçici)
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: AppleProductTypes arayüzü
+        run: |
+          f=$(find "$(xcode-select -p)/.." -path "*AppleProductTypes*" -name "*.swiftinterface" 2>/dev/null | head -1)
+          echo "$f"
+          grep -nE "static func iOSApplication|displayName|additionalInfoPlist|bundleDisplay|InfoPlist" "$f" | head -40
+          awk '/static func iOSApplication/{f=1} f{print; n++} n>40{exit}' "$f"
+      - name: Yapı ayarları
+        working-directory: KisiselEnflasyon.swiftpm
+        run: |
+          xcodebuild -showBuildSettings -scheme KisiselEnflasyon -destination 'generic/platform=iOS' -skipPackagePluginValidation 2>/dev/null \
+            | grep -E "^Build settings for|  (PRODUCT_NAME|PRODUCT_MODULE_NAME|EXECUTABLE_NAME|WRAPPER_NAME|TARGET_NAME|INFOPLIST_KEY_CFBundleDisplayName|INFOPLIST_FILE|GENERATE_INFOPLIST_FILE|PRODUCT_BUNDLE_IDENTIFIER) =" | head -60
