@@ -1,181 +1,251 @@
 {
-  "aciklama": "Kişisel Enflasyon uygulamasının indirdiği TÜFE verisi (yüzde). Genel TÜFE: TCMB Tüketici Fiyatları tablosu (TÜİK verisi). scripts/update_cpi.py ile güncellenir.",
-  "guncelleme": "2026-12-12",
+  "aciklama": "Kişisel Enflasyon uygulamasının indirdiği TÜFE verisi (yüzde). Genel TÜFE: TCMB Tüketici Fiyatları tablosu (TÜİK verisi). Gıda: TÜFE gıda ve alkolsüz içecekler (TÜİK; EVDS veya bülten). scripts/update_cpi.py ile güncellenir.",
+  "guncelleme": "2026-12-13",
   "veriler": [
     {
       "ay": "2024-01",
       "yillikGenel": 64.86,
-      "aylikGenel": 6.7
+      "aylikGenel": 6.7,
+      "yillikGida": 69.71,
+      "aylikGida": 5.19
     },
     {
       "ay": "2024-02",
       "yillikGenel": 67.07,
-      "aylikGenel": 4.53
+      "aylikGenel": 4.53,
+      "yillikGida": 71.12,
+      "aylikGida": 8.25
     },
     {
       "ay": "2024-03",
       "yillikGenel": 68.5,
-      "aylikGenel": 3.16
+      "aylikGenel": 3.16,
+      "yillikGida": 70.41,
+      "aylikGida": 3.4
     },
     {
       "ay": "2024-04",
       "yillikGenel": 69.8,
-      "aylikGenel": 3.18
+      "aylikGenel": 3.18,
+      "yillikGida": 68.5,
+      "aylikGida": 2.78
     },
     {
       "ay": "2024-05",
       "yillikGenel": 75.45,
-      "aylikGenel": 3.37
+      "aylikGenel": 3.37,
+      "yillikGida": 70.14,
+      "aylikGida": 1.69
     },
     {
       "ay": "2024-06",
       "yillikGenel": 71.6,
-      "aylikGenel": 1.64
+      "aylikGenel": 1.64,
+      "yillikGida": 68.08,
+      "aylikGida": 1.78
     },
     {
       "ay": "2024-07",
       "yillikGenel": 61.78,
-      "aylikGenel": 3.23
+      "aylikGenel": 3.23,
+      "yillikGida": 58.91,
+      "aylikGida": 1.83
     },
     {
       "ay": "2024-08",
       "yillikGenel": 51.97,
-      "aylikGenel": 2.47
+      "aylikGenel": 2.47,
+      "yillikGida": 44.88,
+      "aylikGida": -1.1
     },
     {
       "ay": "2024-09",
       "yillikGenel": 49.38,
-      "aylikGenel": 2.97
+      "aylikGenel": 2.97,
+      "yillikGida": 43.72,
+      "aylikGida": 2.48
     },
     {
       "ay": "2024-10",
       "yillikGenel": 48.58,
-      "aylikGenel": 2.88
+      "aylikGenel": 2.88,
+      "yillikGida": 45.28,
+      "aylikGida": 4.33
     },
     {
       "ay": "2024-11",
       "yillikGenel": 47.09,
-      "aylikGenel": 2.24
+      "aylikGenel": 2.24,
+      "yillikGida": 48.57,
+      "aylikGida": 5.1
     },
     {
       "ay": "2024-12",
       "yillikGenel": 44.38,
-      "aylikGenel": 1.03
+      "aylikGenel": 1.03,
+      "yillikGida": 43.58,
+      "aylikGida": 1.29
     },
     {
       "ay": "2025-01",
       "yillikGenel": 42.12,
-      "aylikGenel": 5.03
+      "aylikGenel": 5.03,
+      "yillikGida": 41.76,
+      "aylikGida": 3.86
     },
     {
       "ay": "2025-02",
       "yillikGenel": 39.05,
-      "aylikGenel": 2.27
+      "aylikGenel": 2.27,
+      "yillikGida": 35.11,
+      "aylikGida": 3.17
     },
     {
       "ay": "2025-03",
       "yillikGenel": 38.1,
-      "aylikGenel": 2.46
+      "aylikGenel": 2.46,
+      "yillikGida": 37.12,
+      "aylikGida": 4.94
     },
     {
       "ay": "2025-04",
       "yillikGenel": 37.86,
-      "aylikGenel": 3.0
+      "aylikGenel": 3.0,
+      "yillikGida": 36.09,
+      "aylikGida": 2.01
     },
     {
       "ay": "2025-05",
       "yillikGenel": 35.41,
-      "aylikGenel": 1.53
+      "aylikGenel": 1.53,
+      "yillikGida": 32.87,
+      "aylikGida": -0.71
     },
     {
       "ay": "2025-06",
       "yillikGenel": 35.05,
-      "aylikGenel": 1.37
+      "aylikGenel": 1.37,
+      "yillikGida": 30.2,
+      "aylikGida": -0.27
     },
     {
       "ay": "2025-07",
       "yillikGenel": 33.52,
-      "aylikGenel": 2.06
+      "aylikGenel": 2.06,
+      "yillikGida": 27.95,
+      "aylikGida": 0.07
     },
     {
       "ay": "2025-08",
       "yillikGenel": 32.95,
-      "aylikGenel": 2.04
+      "aylikGenel": 2.04,
+      "yillikGida": 33.28,
+      "aylikGida": 3.02
     },
     {
       "ay": "2025-09",
       "yillikGenel": 33.29,
-      "aylikGenel": 3.23
+      "aylikGenel": 3.23,
+      "yillikGida": 36.06,
+      "aylikGida": 4.62
     },
     {
       "ay": "2025-10",
       "yillikGenel": 32.87,
-      "aylikGenel": 2.55
+      "aylikGenel": 2.55,
+      "yillikGida": 34.87,
+      "aylikGida": 3.41
     },
     {
       "ay": "2025-11",
       "yillikGenel": 31.07,
-      "aylikGenel": 0.87
+      "aylikGenel": 0.87,
+      "yillikGida": 27.44,
+      "aylikGida": -0.69
     },
     {
       "ay": "2025-12",
       "yillikGenel": 30.89,
-      "aylikGenel": 0.89
+      "aylikGenel": 0.89,
+      "yillikGida": 28.31,
+      "aylikGida": 1.99
     },
     {
       "ay": "2026-01",
       "yillikGenel": 30.65,
-      "aylikGenel": 4.84
+      "aylikGenel": 4.84,
+      "yillikGida": 31.69,
+      "aylikGida": 6.59
     },
     {
       "ay": "2026-02",
       "yillikGenel": 31.53,
-      "aylikGenel": 2.96
+      "aylikGenel": 2.96,
+      "yillikGida": 36.44,
+      "aylikGida": 6.89
     },
     {
       "ay": "2026-03",
       "yillikGenel": 30.87,
-      "aylikGenel": 1.94
+      "aylikGenel": 1.94,
+      "yillikGida": 32.36,
+      "aylikGida": 1.8
     },
     {
       "ay": "2026-04",
       "yillikGenel": 32.37,
-      "aylikGenel": 4.18
+      "aylikGenel": 4.18,
+      "yillikGida": 34.55,
+      "aylikGida": 3.7
     },
     {
       "ay": "2026-05",
       "yillikGenel": 32.61,
-      "aylikGenel": 1.71
+      "aylikGenel": 1.71,
+      "yillikGida": 34.86,
+      "aylikGida": -0.48
     },
     {
       "ay": "2026-06",
       "yillikGenel": 32.11,
-      "aylikGenel": 0.99
+      "aylikGenel": 0.99,
+      "yillikGida": 35.45,
+      "aylikGida": 0.17
     },
     {
       "ay": "2026-07",
       "yillikGenel": 31.75,
-      "aylikGenel": 1.78
+      "aylikGenel": 1.78,
+      "yillikGida": 37.53,
+      "aylikGida": 1.61
     },
     {
       "ay": "2026-08",
       "yillikGenel": 31.51,
-      "aylikGenel": 1.84
+      "aylikGenel": 1.84,
+      "yillikGida": 33.79,
+      "aylikGida": 0.22
     },
     {
       "ay": "2026-09",
       "yillikGenel": 29.73,
-      "aylikGenel": 1.84
+      "aylikGenel": 1.84,
+      "yillikGida": 27.62,
+      "aylikGida": -0.2
     },
     {
       "ay": "2026-10",
       "yillikGenel": 29.77,
-      "aylikGenel": 2.58
+      "aylikGenel": 2.58,
+      "yillikGida": 27.73,
+      "aylikGida": 3.5
     },
     {
       "ay": "2026-11",
       "yillikGenel": 30.08,
-      "aylikGenel": 1.11
+      "aylikGenel": 1.11,
+      "yillikGida": 31.5,
+      "aylikGida": 2.24
     }
   ],
   "kaynak": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari"

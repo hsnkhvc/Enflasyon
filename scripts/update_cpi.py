@@ -6,9 +6,9 @@ Kullanım:  python3 scripts/update_cpi.py [--baslangic 2024-01] [--swift]
   --swift      Uygulamayla gelen yedek veriyi (CPISeries.swift) de günceller.
   --gida       Gıda ve alkolsüz içecekler TÜFE'sini elle girer (TÜİK bülteninden), ör.
                --gida 2026-11 31.2 1.4   (yüzde; birden çok kez verilebilir)
-  --evds-seri  Gıda TÜFE'sini TCMB EVDS'ten çeker. KOD, EVDS'teki "Gıda ve alkolsüz içecekler"
-               endeks serisinin kodudur. EVDS_API_KEY ortam değişkeninde EVDS API anahtarı olmalı
-               (evds2.tcmb.gov.tr üzerinden ücretsiz alınır).
+  --evds-seri  Gıda TÜFE'sini TCMB EVDS'ten çeker. KOD verilmezse "01. Gıda ve alkolsüz içecekler"
+               (TP.TUKFIY2025.01, 2025=100) kullanılır. EVDS API anahtarı EVDS_API_KEY ortam
+               değişkeninden okunur (evds3.tcmb.gov.tr > Profil > API Key; ücretsiz).
   --genel-yok  TCMB genel TÜFE tablosunu okumadan yalnızca gıda verisini işler.
 
 Var olan kayıtlardaki ek alanlar (yillikGida, aylikGida) korunur.
@@ -39,7 +39,8 @@ def fetch_rows():
     return rows
 
 
-EVDS_URL = "https://evds2.tcmb.gov.tr/service/evds/"
+EVDS_URL = "https://evds3.tcmb.gov.tr/igmevdsms-dis/"
+EVDS_FOOD_SERIES = "TP.TUKFIY2025.01"  # 01. Gıda ve alkolsüz içecekler (2025=100)
 
 
 def fetch_evds(series, start, formula):
@@ -47,7 +48,7 @@ def fetch_evds(series, start, formula):
     formula: 1 = önceki döneme göre yüzde değişim (aylık), 3 = önceki yılın aynı dönemine göre (yıllık)."""
     key = os.environ.get("EVDS_API_KEY")
     if not key:
-        sys.exit("EVDS_API_KEY ortam değişkeni tanımlı değil.")
+        print("Uyarı: EVDS_API_KEY tanımlı değil; istek anahtarsız gönderiliyor.", file=sys.stderr)
     y, m = start.split("-")
     query = urllib.parse.urlencode({
         "series": series, "startDate": f"01-{m}-{y}",
@@ -55,7 +56,10 @@ def fetch_evds(series, start, formula):
         "type": "json", "formulas": str(formula), "frequency": "5",
     }, safe="-.")
     # EVDS, parametreleri "?" yerine doğrudan yolun devamında bekler.
-    req = urllib.request.Request(EVDS_URL + query, headers={"key": key, "User-Agent": "Mozilla/5.0"})
+    headers = {"User-Agent": "Mozilla/5.0"}
+    if key:
+        headers["key"] = key
+    req = urllib.request.Request(EVDS_URL + query, headers=headers)
     payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
     out = {}
     for item in payload.get("items", []):
@@ -74,7 +78,7 @@ def main():
     ap.add_argument("--baslangic", default="2024-01")
     ap.add_argument("--swift", action="store_true")
     ap.add_argument("--gida", nargs="+", action="append", metavar="AY YILLIK [AYLIK]", default=[])
-    ap.add_argument("--evds-seri")
+    ap.add_argument("--evds-seri", nargs="?", const=EVDS_FOOD_SERIES, metavar="KOD")
     ap.add_argument("--genel-yok", action="store_true")
     args = ap.parse_args()
 

@@ -89,8 +89,8 @@ Market sepeti kira, ulaşım gibi kalemleri içermediği için uygulama, verisi 
 # TÜİK bülteninden elle (yüzde; birden çok ay verilebilir)
 python3 scripts/update_cpi.py --gida 2026-11 31.2 1.4 --gida 2026-10 30.5 2.1
 
-# TCMB EVDS'ten (ücretsiz API anahtarı gerekir)
-EVDS_API_KEY=... python3 scripts/update_cpi.py --evds-seri <GIDA_ENDEKS_SERI_KODU>
+# TCMB EVDS'ten (ücretsiz API anahtarı: evds3.tcmb.gov.tr > Profil > API Key)
+EVDS_API_KEY=... python3 scripts/update_cpi.py --evds-seri --swift
 ```
 
 `--genel-yok` ile TCMB genel TÜFE tablosu okunmadan yalnızca gıda verisi işlenir.
