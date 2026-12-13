@@ -103,13 +103,13 @@ final class DataStore {
         receipt.imageFileName.map { imagesURL.appendingPathComponent($0) }
     }
 
-    func loadSampleData() {
-        let sample = SampleData.make()
+    func loadSampleData(months: Int = 14) {
+        let sample = SampleData.make(months: months)
         ledger.products.append(contentsOf: sample.products)
         ledger.receipts.append(contentsOf: sample.receipts)
         ledger.receipts.sort { $0.date > $1.date }
         ledger.aliases.append(contentsOf: sample.aliases)
-        ledger.transactions.append(contentsOf: SampleData.transactions())
+        ledger.transactions.append(contentsOf: SampleData.transactions(months: months))
         ledger.syncReceiptTransactions()
         changed()
     }
@@ -351,5 +351,86 @@ final class DataStore {
             guard !Task.isCancelled else { return }
             await CardReminderService.reschedule(cards: cards, transactions: transactions)
         }
+    }
+
+    // MARK: - Alışveriş listesi
+
+    var shoppingItems: [ShoppingItem] { ledger.shoppingItems }
+
+    func save(_ item: ShoppingItem) {
+        ledger.upsert(item)
+        changed()
+    }
+
+    func deleteShoppingItem(_ id: UUID) {
+        ledger.deleteShoppingItem(id)
+        changed()
+    }
+
+    func clearDoneShoppingItems() {
+        ledger.clearDoneShoppingItems()
+        changed()
+    }
+
+    var shoppingEstimate: ShoppingEstimate { ShoppingEstimate.make(items: ledger.shoppingItems, ledger: ledger) }
+
+    /// Ürün adına göre öneriler (alışveriş listesi için).
+    func productSuggestions(_ text: String, limit: Int = 6) -> [TrackedProduct] {
+        let query = TextNormalizer.fold(text.trimmingCharacters(in: .whitespaces))
+        guard query.count >= 2 else { return [] }
+        return ledger.products.filter { TextNormalizer.fold($0.name).contains(query) }.prefix(limit).map { $0 }
+    }
+
+    // MARK: - Birikimler
+
+    var holdings: [SavingsHolding] { ledger.holdings }
+    var quotes: [AssetQuote] { ledger.quotes }
+    var quotesError: String?
+    var isRefreshingQuotes = false
+    var ratesDate: Date?
+    var goldAvailable = true
+
+    var savingsSummary: SavingsSummary {
+        SavingsSummary.make(holdings: ledger.holdings, quotes: ledger.quotes, cpi: cpiSeries)
+    }
+
+    func quote(_ asset: SavingsAsset) -> AssetQuote? { ledger.quote(asset) }
+
+    func save(_ holding: SavingsHolding) {
+        ledger.upsert(holding)
+        changed()
+    }
+
+    func deleteHolding(_ id: UUID) {
+        ledger.deleteHolding(id)
+        changed()
+    }
+
+    func setManualQuote(_ asset: SavingsAsset, price: Decimal?) {
+        ledger.setManualQuote(asset, price: price)
+        changed()
+        if price == nil { Task { await refreshQuotes() } }
+    }
+
+    func refreshQuotes() async {
+        guard !isRefreshingQuotes else { return }
+        isRefreshingQuotes = true
+        defer { isRefreshingQuotes = false }
+        do {
+            let out = try await RateService.fetch()
+            ledger.mergeAutomaticQuotes(out.quotes)
+            ratesDate = out.date
+            goldAvailable = out.goldAvailable
+            quotesError = out.goldAvailable ? nil : "Altın fiyatı alınamadı; altın için fiyatı elle girebilirsin."
+            changed()
+        } catch {
+            quotesError = "Kurlar güncellenemedi. İnternet bağlantını kontrol et ya da fiyatı elle gir."
+        }
+    }
+
+    /// Kira kategorisindeki etkin tekrarlayan kural (kira hesaplayıcıyı doldurmak için).
+    var rentRule: RecurringRule? {
+        let rentID = ledger.categories.first { $0.defaultKey == "kira" }?.id
+        return ledger.recurringRules.first { $0.isActive && $0.kind == .expense && $0.categoryID == rentID }
     }
 }

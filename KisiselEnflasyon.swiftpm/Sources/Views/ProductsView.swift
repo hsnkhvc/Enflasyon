@@ -35,7 +35,7 @@ struct ProductsView: View {
     var body: some View {
         Group {
             List(items) { p in
-                NavigationLink(value: ProductRoute(id: p.id)) { ProductRow(product: p, stats: store.statsByProduct[p.id]) }
+                NavigationLink { ProductDetailView(productID: p.id) } label: { ProductRow(product: p, stats: store.statsByProduct[p.id]) }
             }
             .searchable(text: $search, prompt: "Ürün ara")
             .overlay {

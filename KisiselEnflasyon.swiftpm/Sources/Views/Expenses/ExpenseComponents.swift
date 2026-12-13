@@ -69,7 +69,7 @@ struct TransactionRow: View {
         HStack(spacing: 12) {
             CategoryBadge(category: category)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title(category)).lineLimit(1)
+                Text(title(category)).lineLimit(2)
                 Text(subtitle(category))
                     .font(.caption)
                     .foregroundStyle(.secondary)

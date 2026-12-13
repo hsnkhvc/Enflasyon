@@ -8,7 +8,7 @@ Son güncelleme: 12 Aralık 2026
 - Gelir ve gider kayıtların da yalnızca cihazındadır. Kart numarası, IBAN veya hesap numarası hiçbir yerde istenmez ve saklanmaz; kartlar yalnızca verdiğin adla tutulur.
 - Face ID yalnızca uygulama kilidi için, Apple'ın cihaz üzerindeki doğrulamasıyla kullanılır; yüz verisine uygulamanın erişimi yoktur.
 - Kamera yalnızca fiş taramak için kullanılır. Fotoğraf metni Apple'ın cihaz üzerindeki metin tanıma özelliğiyle okunur.
-- Uygulama internete yalnızca şu iki iş için bağlanır: ayda bir yayımlanan TÜFE oranlarını bu siteden indirmek ve App Store abonelik işlemleri. Bu isteklerde kişisel verin gönderilmez.
+- Uygulama internete yalnızca şu işler için bağlanır: ayda bir yayımlanan TÜFE oranlarını bu siteden indirmek, Birikimler ekranında güncel döviz kurlarını TCMB'den ve altın fiyatını gold-api.com'dan almak, App Store abonelik işlemleri. Bu isteklerde kişisel verin (birikim miktarların dahil) gönderilmez.
 - Reklam, analitik veya izleme aracı kullanılmaz.
 - Uygulamayı sildiğinde tüm veriler silinir. Uygulama içinden Ayarlar > Tüm verileri sil ile de silebilirsin.
 
