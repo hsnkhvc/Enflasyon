@@ -228,7 +228,7 @@ struct InflationMiniCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Enflasyonum").font(.headline)
                         if let annual = store.result.annualRate {
-                            Text("Yıllık \(Fmt.percent(annual)) · TÜFE \(Fmt.percent(store.comparableCPI))")
+                            Text("Yıllık \(Fmt.percent(annual)) · \(store.cpiBasis.shortTitle) \(Fmt.percent(store.comparableCPI))")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         } else {

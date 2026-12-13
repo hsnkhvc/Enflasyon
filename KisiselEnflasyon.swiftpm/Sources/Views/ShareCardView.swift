@@ -4,6 +4,7 @@ import SwiftUI
 struct ShareCardView: View {
     var personal: Double?
     var cpi: Double?
+    var cpiLabel: String = "TÜFE"
     var isEstimate: Bool
     var month: MonthKey?
     var topItems: [(String, Double)]
@@ -19,7 +20,7 @@ struct ShareCardView: View {
                 .foregroundStyle(.white)
                 .minimumScaleFactor(0.5)
             HStack {
-                Text("TÜFE \(Fmt.percent(cpi))")
+                Text("\(cpiLabel) \(Fmt.percent(cpi))")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .foregroundStyle(.orange)
                 if let month {
@@ -110,6 +111,7 @@ struct ShareCardSheet: View {
     private func render() {
         let top = showProducts ? store.topIncreases(months: 3, limit: 3).map { ($0.product.name, $0.change) } : []
         let card = ShareCardView(personal: store.result.annualRate, cpi: store.comparableCPI,
+                                 cpiLabel: store.cpiBasis.shortTitle,
                                  isEstimate: store.result.isEstimate, month: store.result.latestMonth, topItems: top)
         let renderer = ImageRenderer(content: card)
         renderer.scale = 3
