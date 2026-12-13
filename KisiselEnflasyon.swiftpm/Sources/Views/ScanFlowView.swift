@@ -240,7 +240,7 @@ struct ReceiptReviewView: View {
             }
         }
         .sheet(isPresented: $showImage) {
-            if let data = draft.imageData { ReceiptImageView(data: data) }
+            if let data = draft.imageData { DraftReceiptPhotoView(data: data) }
         }
         .sheet(item: $editing) { line in
             LineEditView(line: line, market: draft.market, imageData: draft.imageData) { updated in
@@ -278,7 +278,7 @@ struct ReceiptReviewView: View {
 }
 
 /// Fiş fotoğrafı: yakınlaştırılıp kaydırılabilir, satırları fişle karşılaştırmak için.
-struct ReceiptImageView: View {
+struct DraftReceiptPhotoView: View {
     let data: Data
     @Environment(\.dismiss) private var dismiss
     @State private var zoom: CGFloat = 1
@@ -447,7 +447,7 @@ struct LineEditView: View {
             .navigationBarTitleDisplayMode(.inline)
             .keyboardDoneButton()
             .sheet(isPresented: $showImage) {
-                if let imageData { ReceiptImageView(data: imageData) }
+                if let imageData { DraftReceiptPhotoView(data: imageData) }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
