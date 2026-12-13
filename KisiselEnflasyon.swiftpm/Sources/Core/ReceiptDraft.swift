@@ -52,6 +52,8 @@ struct ReceiptDraft: Hashable, Sendable {
     var total: Double?
     var lines: [LineDraft]
     var ocrLines: [String] = []
+    /// Ürün olarak alınmayan tutar satırları; kullanıcı isterse ürün olarak ekler.
+    var skipped: [SkippedLine] = []
     var imageData: Data?
     var isManual: Bool
 
@@ -83,7 +85,9 @@ struct ReceiptDraft: Hashable, Sendable {
         var date = parsed.date ?? now
         if date > now.addingTimeInterval(86_400) { date = now }
         return ReceiptDraft(date: date, market: market, total: parsed.total, lines: lines,
-                            ocrLines: ocrLines, imageData: nil, isManual: false)
+                            ocrLines: ocrLines,
+                            skipped: ReceiptParser.skippedLines(rawLines: ocrLines, parsed: parsed),
+                            imageData: nil, isManual: false)
     }
 
     static func line(for item: ParsedItem, market: String?, matcher: ProductMatcher, products: [TrackedProduct]) -> LineDraft {

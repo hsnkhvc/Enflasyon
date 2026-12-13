@@ -277,3 +277,65 @@ enum ReceiptParser {
         return (qty, price, weighed)
     }
 }
+
+/// Ürün olarak alınmayan ama tutar içeren fiş satırı (ör. adı bir üst satıra taşmış ürün).
+struct SkippedLine: Identifiable, Hashable, Sendable {
+    var id = UUID()
+    /// Üstteki tutarsız satırdan tahmin edilen ürün adı; yoksa boş.
+    var name: String
+    var amount: Double
+    /// Fişteki satırın okunan metni.
+    var rawText: String
+}
+
+extension ReceiptParser {
+    /// Ürün listesinde atlanan tutar satırlarını bulur: yalnızca tutar içeren ("*45,90") satırlar.
+    /// Uzun ürün adları fişte iki satıra bölünür; adı üstteki tutarsız satırdan tahmin edilir.
+    /// KDV, toplam, indirim ve bilgi satırları dahil edilmez.
+    static func skippedLines(rawLines: [String], parsed: ParsedReceipt, calendar: Calendar = .turkey) -> [SkippedLine] {
+        let lines = rawLines.map { TextNormalizer.fold($0) }.filter { !$0.isEmpty }
+        var result: [SkippedLine] = []
+        var lastNameOnly: String?
+        var seenItem = false
+        let known = Set(parsed.items.map(\.rawText))
+
+        for line in lines {
+            if totalKey(in: line) != nil {
+                if seenItem { break }
+                continue
+            }
+            if quantityLine(line) != nil { continue }
+
+            guard let amount = trailingAmount(in: line) else {
+                // Tutarsız satır: ürün adının devamı olabilir.
+                let letters = line.filter { $0.isLetter }.count
+                let digits = line.filter { $0.isNumber }.count
+                if letters >= 4, digits <= letters, !isMetadata(line), detectDate([line], calendar: calendar) == nil {
+                    lastNameOnly = line
+                } else {
+                    lastNameOnly = nil
+                }
+                continue
+            }
+
+            var name = String(line.prefix(amount.location))
+            name = vatRegex.stringByReplacingMatches(in: name, range: NSRange(location: 0, length: (name as NSString).length), withTemplate: " ")
+            name = name.replacingOccurrences(of: "*", with: " ")
+                .split(separator: " ").joined(separator: " ")
+                .trimmingCharacters(in: CharacterSet(charactersIn: " .:-"))
+
+            if isDiscount(name) || amount.negative { lastNameOnly = nil; continue }
+            let letters = name.filter { $0.isLetter }.count
+            if letters >= 2 {
+                // Normal ürün (ya da bilgi satırı): zaten ayrıştırıldı.
+                if known.contains(name) { seenItem = true }
+                lastNameOnly = nil
+                continue
+            }
+            guard amount.value > 0 else { continue }
+            result.append(SkippedLine(name: lastNameOnly ?? "", amount: amount.value, rawText: line))
+            lastNameOnly = nil
+        }
+        return result
+    }
+}

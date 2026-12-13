@@ -129,6 +129,9 @@ struct ReceiptReviewView: View {
 
     @Environment(DataStore.self) private var store
     @State private var editing: LineDraft?
+    @State private var showImage = false
+
+    private var skippedTotal: Double { draft.skipped.reduce(0) { $0 + $1.amount } }
 
     var body: some View {
         Form {
@@ -153,6 +156,11 @@ struct ReceiptReviewView: View {
                           systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
+                }
+                if draft.imageData != nil {
+                    Button { showImage = true } label: {
+                        Label("Fiş fotoğrafını göster", systemImage: "doc.text.image")
+                    }
                 }
             }
 
@@ -179,6 +187,40 @@ struct ReceiptReviewView: View {
                 Text("Düzeltmek için satıra dokun. Eşleştirdiğin ürünler hatırlanır; bir dahaki fişte otomatik tanınır.")
             }
 
+            if !draft.skipped.isEmpty, !draft.isManual {
+                Section {
+                    ForEach(draft.skipped) { item in
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name.isEmpty ? "Adı okunamadı" : TextNormalizer.displayName(item.name))
+                                    .font(.body.weight(.medium))
+                                Text(item.rawText).font(.caption2.monospaced()).foregroundStyle(.tertiary)
+                            }
+                            Spacer()
+                            Text(Fmt.tl(item.amount)).monospacedDigit()
+                            Button { add(skipped: item) } label: {
+                                Image(systemName: "plus.circle.fill").font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Ürün olarak ekle")
+                        }
+                        .swipeActions {
+                            Button(role: .destructive) {
+                                draft.skipped.removeAll { $0.id == item.id }
+                            } label: { Label("Yok say", systemImage: "xmark") }
+                        }
+                    }
+                } header: {
+                    Text("Atlanan satırlar (\(draft.skipped.count))")
+                } footer: {
+                    if let diff = draft.totalMismatch, diff > 0 {
+                        Text("Eksik tutar \(Fmt.tl(diff)); bu satırların toplamı \(Fmt.tl(skippedTotal)). Ürün satırı olduklarını düşünüyorsan + ile ekle. Gereksizse sola kaydırıp yok say.")
+                    } else {
+                        Text("Bu satırlarda yalnızca tutar okundu, ürün adı yok. Ürün satırıysa + ile ekle; değilse sola kaydırıp yok say.")
+                    }
+                }
+            }
+
             if !draft.ocrLines.isEmpty {
                 Section {
                     DisclosureGroup("Okunan metin") {
@@ -197,8 +239,11 @@ struct ReceiptReviewView: View {
                     .disabled(!draft.canSave)
             }
         }
+        .sheet(isPresented: $showImage) {
+            if let data = draft.imageData { ReceiptImageView(data: data) }
+        }
         .sheet(item: $editing) { line in
-            LineEditView(line: line, market: draft.market) { updated in
+            LineEditView(line: line, market: draft.market, imageData: draft.imageData) { updated in
                 if let i = draft.lines.firstIndex(where: { $0.id == updated.id }) {
                     draft.lines[i] = updated
                 }
@@ -211,6 +256,66 @@ struct ReceiptReviewView: View {
                 editing = first
             }
         }
+    }
+
+    /// Atlanan satırı ürün satırı yapar ve düzenlemeye açar.
+    private func add(skipped item: SkippedLine) {
+        var line: LineDraft
+        if item.name.isEmpty {
+            line = .empty()
+            line.rawText = ""
+        } else {
+            let matcher = ProductMatcher(products: store.products, aliases: store.ledger.aliases)
+            let parsed = ParsedItem(rawText: item.name, quantity: 1, unitPrice: nil, totalPrice: item.amount, isWeighed: false)
+            line = ReceiptDraft.line(for: parsed, market: draft.market.isEmpty ? nil : draft.market,
+                                     matcher: matcher, products: store.products)
+        }
+        line.totalPrice = item.amount
+        draft.lines.append(line)
+        draft.skipped.removeAll { $0.id == item.id }
+        editing = line
+    }
+}
+
+/// Fiş fotoğrafı: yakınlaştırılıp kaydırılabilir, satırları fişle karşılaştırmak için.
+struct ReceiptImageView: View {
+    let data: Data
+    @Environment(\.dismiss) private var dismiss
+    @State private var zoom: CGFloat = 1
+    @GestureState private var pinch: CGFloat = 1
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let image = UIImage(data: data) {
+                    GeometryReader { geo in
+                        ScrollView([.horizontal, .vertical]) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: geo.size.width * max(1, zoom * pinch))
+                        }
+                        .gesture(
+                            MagnifyGesture()
+                                .updating($pinch) { value, state, _ in state = value.magnification }
+                                .onEnded { value in zoom = min(max(1, zoom * value.magnification), 5) }
+                        )
+                    }
+                } else {
+                    ContentUnavailableView("Fotoğraf açılamadı", systemImage: "photo")
+                }
+            }
+            .background(Color.black.opacity(0.05))
+            .navigationTitle("Fiş")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Kapat") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(zoom > 1 ? "Sığdır" : "Yakınlaştır") { zoom = zoom > 1 ? 1 : 2.5 }
+                }
+            }
+        }
+        .presentationDetents([.large])
     }
 }
 
@@ -262,19 +367,28 @@ struct LineRow: View {
 struct LineEditView: View {
     @State var line: LineDraft
     var market: String
+    var imageData: Data?
     var onSave: (LineDraft) -> Void
     var onDelete: () -> Void
 
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
+    @State private var showImage = false
 
     var body: some View {
         NavigationStack {
             Form {
-                if !line.rawText.isEmpty {
+                if !line.rawText.isEmpty || imageData != nil {
                     Section("Fişteki metin") {
-                        Text(line.rawText).font(.body.monospaced())
+                        if !line.rawText.isEmpty {
+                            Text(line.rawText).font(.body.monospaced())
+                        }
+                        if imageData != nil {
+                            Button { showImage = true } label: {
+                                Label("Fiş fotoğrafını göster", systemImage: "doc.text.image")
+                            }
+                        }
                     }
                 }
 
@@ -332,6 +446,9 @@ struct LineEditView: View {
             .navigationTitle("Ürün")
             .navigationBarTitleDisplayMode(.inline)
             .keyboardDoneButton()
+            .sheet(isPresented: $showImage) {
+                if let imageData { ReceiptImageView(data: imageData) }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Vazgeç") { dismiss() }

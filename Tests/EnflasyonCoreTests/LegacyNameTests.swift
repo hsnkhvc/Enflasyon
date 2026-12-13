@@ -27,3 +27,36 @@ final class BundledCPITests: XCTestCase {
         XCTAssertEqual(l.cpi[1].annualGeneral, 30.08)
     }
 }
+
+final class SkippedLineTests: XCTestCase {
+    func testWrappedNameWithSeparateAmountLine() {
+        let lines = [
+            "BIM BIRLESIK MAGAZALAR A.S.",
+            "TARIH: 12.12.2026  SAAT: 14:32",
+            "PINAR SUT 1 LT  %1  *34,50",
+            "UNAL FIRINDAN TAZE EKMEK",
+            "%1  *12,00",
+            "DOMATES KG  %1  *45,90",
+            "TOPKDV  *1,20",
+            "TOPLAM  *92,40",
+        ]
+        let parsed = ReceiptParser.parse(lines: lines)
+        XCTAssertEqual(parsed.items.count, 2)
+        let skipped = ReceiptParser.skippedLines(rawLines: lines, parsed: parsed)
+        XCTAssertEqual(skipped.count, 1)
+        XCTAssertEqual(skipped.first?.amount, 12.0)
+        XCTAssertEqual(skipped.first?.name, "UNAL FIRINDAN TAZE EKMEK")
+    }
+
+    func testDiscountsTotalsAndMetadataAreNotSkipped() {
+        let lines = [
+            "PINAR SUT 1 LT  %1  *34,50",
+            "INDIRIM  -5,00",
+            "KDV  *0,31",
+            "TOPLAM  *29,50",
+            "NAKIT  *30,00",
+        ]
+        let parsed = ReceiptParser.parse(lines: lines)
+        XCTAssertTrue(ReceiptParser.skippedLines(rawLines: lines, parsed: parsed).isEmpty)
+    }
+}
