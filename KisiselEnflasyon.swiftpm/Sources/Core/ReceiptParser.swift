@@ -85,7 +85,6 @@ enum ReceiptParser {
     private static let timeRegex = try! NSRegularExpression(pattern: #"(\d{2}):(\d{2})"#)
     private static let vatRegex = try! NSRegularExpression(pattern: #"%\s?\d{1,2}\b"#)
 
-    private static let totalKeys = ["TOPLAM", "TOPKDV", "TOP KDV", "TUTAR"]
     private static let skipKeys = ["KDV", "FIS NO", "FIS", "TARIH", "SAAT", "VKN", "V.D", "VD.", "VERGI", "MERSIS",
                                    "TEL", "ADRES", "KASIYER", "KASA", "NAKIT", "KREDI", "KART", "PARA USTU", "Z NO",
                                    "EKU", "ONAY", "BANKA", "POS", "TERMINAL", "TESEKKUR", "IADE", "BELGE", "ETTN",
@@ -105,7 +104,7 @@ enum ReceiptParser {
 
         for line in lines {
             // Toplam satırları: ürün listesinin sonu.
-            if let key = totalKeys.first(where: { line.contains($0) }) {
+            if let key = totalKey(in: line) {
                 if !reachedTotals { reachedTotals = !items.isEmpty }
                 if key == "TOPLAM", !line.contains("ARA"), !line.contains("KDV"),
                    let amount = trailingAmount(in: line)?.value {
@@ -139,7 +138,7 @@ enum ReceiptParser {
                 .trimmingCharacters(in: CharacterSet(charactersIn: " .:-"))
 
             // İndirim satırı: bir önceki ürüne uygulanır.
-            if name.contains("INDIRIM") || name.hasPrefix("IND") || amount.negative {
+            if isDiscount(name) || amount.negative {
                 if let lastIndex = items.indices.last {
                     items[lastIndex].totalPrice = max(0, items[lastIndex].totalPrice - amount.value)
                 }
@@ -167,13 +166,44 @@ enum ReceiptParser {
         return result
     }
 
-    /// Ürün adı gibi görünmeyen bilgi satırları.
+    /// Satırdaki kelimeler (harf/rakam dizileri). "TEL:0212" → ["TEL", "0212"], "KASIYER01" → ["KASIYER"].
+    private static func words(_ text: String) -> [String] {
+        text.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map { word in
+            let w = String(word)
+            let trimmed = w.prefix { !$0.isNumber }
+            return trimmed.isEmpty ? w : String(trimmed)
+        }
+    }
+
+    /// Toplam satırı mı? "TUTAR" yalnızca satırın başındaysa sayılır; "INDIRIM TUTARI" gibi satırlar
+    /// ürün listesinin ortasında da çıkabilir.
+    private static func totalKey(in line: String) -> String? {
+        if let key = ["TOPLAM", "TOPKDV", "TOP KDV"].first(where: { line.contains($0) }) { return key }
+        return words(line).first == "TUTAR" ? "TUTAR" : nil
+    }
+
+    /// İndirim satırı mı? "IND" yalnızca tek başına bir kelimeyse indirim kısaltmasıdır ("INDOMIE" değil).
+    private static func isDiscount(_ name: String) -> Bool {
+        if name.contains("INDIRIM") { return true }
+        let first = words(name).first ?? ""
+        return ["IND", "INDR", "INDIR"].contains(first)
+    }
+
+    /// Ürün adı gibi görünmeyen bilgi satırları. Anahtarlar tam kelime olarak aranır; böylece
+    /// "KASAR PEYNIRI" (KASA), "KARTON BARDAK" (KART) veya "POSET" (POS) ürün olarak kalır.
     private static func isMetadata(_ name: String) -> Bool {
         let metaOnly = ["KDV", "FIS NO", "TARIH", "SAAT", "VKN", "V.D", "VERGI", "MERSIS", "TEL", "KASIYER", "NAKIT",
                         "KREDI KARTI", "KART", "PARA USTU", "Z NO", "EKU", "ONAY", "BANKA", "POS", "PUAN", "MONEY",
                         "BONUS", "WORLD", "MAXIMUM", "PARAF", "BELGE", "IADE", "KASA", "TERMINAL", "ETTN"]
-        let words = Set(name.split(separator: " ").map(String.init))
-        return metaOnly.contains { key in key.contains(" ") ? name.contains(key) : (words.contains(key) || name.hasPrefix(key)) }
+        // Bu anahtarlarla başlayan ürün adı olmadığından bitişik yazımlar da yakalanır ("PUANINIZ", "BONUSKART").
+        let prefixKeys = ["KDV", "VERGI", "MERSIS", "KASIYER", "NAKIT", "PUAN", "MONEY", "BONUS", "WORLD", "MAXIMUM",
+                          "TERMINAL", "ETTN"]
+        let wordList = words(name)
+        let wordSet = Set(wordList)
+        if wordList.contains(where: { w in prefixKeys.contains { w.hasPrefix($0) } }) { return true }
+        return metaOnly.contains { key in
+            key.contains(where: { !$0.isLetter }) ? name.contains(key) : wordSet.contains(key)
+        }
     }
 
     private static func matches(_ a: Double, _ b: Double) -> Bool {

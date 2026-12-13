@@ -380,6 +380,24 @@ extension Ledger {
         sortTransactions()
         return new.count
     }
+
+    static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    static func makeEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+
+    /// Diskteki veriyi okur (gerekirse sürüm geçişiyle). Okunamazsa hata fırlatır; çağıran taraf
+    /// dosyayı yedeklemeden üzerine yazmamalıdır.
+    static func decode(_ data: Data) throws -> Ledger {
+        try makeDecoder().decode(Ledger.self, from: data)
+    }
 }
 
 // MARK: - Alışveriş listesi ve birikimler

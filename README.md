@@ -88,7 +88,21 @@ Uygulama TÜFE oranlarını `https://hsnkhvc.github.io/Enflasyon/cpi.json` adres
    ```
    Sonra commit edip `main`'e gönder; uygulamalar yeni veriyi birkaç gün içinde indirir. Yedek veriyi (`--swift`) yalnızca yeni bir uygulama sürümü yüklerken güncellemen yeterli.
 
-Dosyada Ocak 2024 – Kasım 2026 arası **genel TÜFE** (yıllık ve aylık) var. Gıda TÜFE'si (`yillikGida`, `aylikGida`) isteğe bağlı; TÜİK bülteninden elle eklenebilir, betik bu alanları korur.
+Dosyada Ocak 2024 – Kasım 2026 arası **genel TÜFE** (yıllık ve aylık) var.
+
+### Gıda TÜFE'si
+
+Market sepeti kira, ulaşım gibi kalemleri içermediği için uygulama, verisi olan dönemde kişisel enflasyonu **gıda ve alkolsüz içecekler TÜFE'si** ile karşılaştırır; yoksa genel TÜFE'ye döner ve ekranda hangisinin kullanıldığını yazar (`CPISeries.preferredBasis`). Gıda verisi (`yillikGida`, `aylikGida`) iki yolla eklenir:
+
+```bash
+# TÜİK bülteninden elle (yüzde; birden çok ay verilebilir)
+python3 scripts/update_cpi.py --gida 2026-11 31.2 1.4 --gida 2026-10 30.5 2.1
+
+# TCMB EVDS'ten (ücretsiz API anahtarı: evds3.tcmb.gov.tr > Profil > API Key)
+EVDS_API_KEY=... python3 scripts/update_cpi.py --evds-seri --swift
+```
+
+`--genel-yok` ile TCMB genel TÜFE tablosu okunmadan yalnızca gıda verisi işlenir.
 
 ## Abonelik (StoreKit 2)
 

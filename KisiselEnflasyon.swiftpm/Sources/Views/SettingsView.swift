@@ -87,7 +87,9 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Son TÜFE verisi", value: store.cpiSeries.latest.map { "\($0.month.longLabel): \(Fmt.percent($0.annualGeneral / 100, digits: 2))" } ?? "—")
+                    LabeledContent("Genel TÜFE", value: store.cpiSeries.latest.map { "\($0.month.longLabel): \(Fmt.percent($0.annualGeneral / 100, digits: 2))" } ?? "—")
+                    LabeledContent("Gıda TÜFE'si", value: store.cpiSeries.references.last(where: { $0.annualFood != nil })
+                        .map { "\($0.month.longLabel): \(Fmt.percent(($0.annualFood ?? 0) / 100, digits: 2))" } ?? "Henüz yok")
                     if let updated = store.cpiUpdatedAt {
                         LabeledContent("Güncellendi", value: Fmt.date(updated))
                     }
@@ -158,7 +160,7 @@ struct MethodologyView: View {
                 bullet("Ağırlıklar", "Her ürünün ağırlığı son 12 aydaki harcamandaki payıdır.")
                 bullet("Eksik veri", "Bir ay almadığın ürünün fiyatı aynı kategorideki ürünlerin ortalama değişimiyle tahmin edilir. 6 aydır alınmayan ürün sepetten çıkar.")
                 bullet("Az veri", "12 aydan kısa geçmişte son 3 ayın değişimi yıllığa çevrilir ve bunun bir tahmin olduğu yazılır.")
-                bullet("Karşılaştırma", "Aynı dönemin TÜFE oranı TÜİK/TCMB verisinden alınır.")
+                bullet("Karşılaştırma", "Aynı dönemin TÜFE oranı TÜİK/TCMB verisinden alınır. Market sepeti kira ve ulaşım gibi kalemleri içermediği için, veri varsa gıda ve alkolsüz içecekler TÜFE'siyle karşılaştırılır; yoksa genel TÜFE kullanılır ve bu ekranda belirtilir.")
             }
             .padding()
         }

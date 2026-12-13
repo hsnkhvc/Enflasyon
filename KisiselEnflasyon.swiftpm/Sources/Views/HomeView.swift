@@ -11,8 +11,16 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    if let warning = store.dataWarning {
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    }
                     if store.result.hasResult {
-                        InflationCard(result: store.result, cpi: store.comparableCPI)
+                        InflationCard(result: store.result, cpi: store.comparableCPI, basis: store.cpiBasis)
                     } else {
                         EmptyStateCard(receiptCount: store.receipts.count) { flow = .scan }
                         if !store.receipts.isEmpty {
@@ -80,6 +88,7 @@ struct HomeView: View {
 struct InflationCard: View {
     var result: InflationResult
     var cpi: Double?
+    var basis: CPIBasis = .general
 
     var body: some View {
         Card {
@@ -91,7 +100,7 @@ struct InflationCard: View {
                 .foregroundStyle(Theme.personal)
                 .minimumScaleFactor(0.5)
             HStack(spacing: 6) {
-                Text("TÜFE \(Fmt.percent(cpi))")
+                Text("\(basis.shortTitle) \(Fmt.percent(cpi))")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.cpi)
                 if let diffText { Text("· \(diffText)").foregroundStyle(.secondary) }
@@ -113,7 +122,7 @@ struct InflationCard: View {
     private var diffText: String? {
         guard let annual = result.annualRate, let cpi else { return nil }
         let diff = annual - cpi
-        if abs(diff) < 0.005 { return "TÜFE ile aynı" }
+        if abs(diff) < 0.005 { return "\(basis.shortTitle) ile aynı" }
         return diff > 0 ? "\(Fmt.points(diff)) üstünde" : "\(Fmt.points(diff)) altında"
     }
 
@@ -121,7 +130,13 @@ struct InflationCard: View {
         if result.isEstimate {
             return "Tahmin: son \(result.monthsUsed) ayın değişimi yıllığa çevrildi. 12 ay veri biriktiğinde gerçek yıllık oran gösterilir."
         }
-        return "Son 12 ayda aldığın ürünlerin birim fiyatlarına göre, harcama payınla ağırlıklandırıldı."
+        return "Son 12 ayda aldığın ürünlerin birim fiyatlarına göre, harcama payınla ağırlıklandırıldı." + comparisonNote
+    }
+
+    private var comparisonNote: String {
+        basis.isFood
+            ? " Market sepetine en yakın grup olan gıda ve alkolsüz içecekler TÜFE'siyle karşılaştırılır."
+            : " Gıda TÜFE'si verisi henüz yok; genel TÜFE kira ve ulaşım gibi market dışı kalemleri de içerir."
     }
 }
 
@@ -161,16 +176,25 @@ struct IndexChartCard: View {
         var series: String
     }
 
+    /// Grafikteki ayların hepsinde gıda verisi varsa gıda TÜFE'si çizilir.
+    var chartBasis: CPIBasis {
+        let r = store.result
+        var months = r.months
+        if !premium.isPremium { months = months.filter { $0 >= store.freeWindowStart.adding(-1) } }
+        return store.cpiSeries.basis(covering: Array(months.dropFirst()))
+    }
+
     var points: [Point] {
         let r = store.result
         var months = r.months
         if !premium.isPremium { months = months.filter { $0 >= store.freeWindowStart.adding(-1) } }
         guard let first = months.first, let base = r.index[first], base > 0 else { return [] }
+        let basis = chartBasis
         var out: [Point] = []
         for m in months {
             if let v = r.index[m] { out.append(Point(month: m, value: v / base * 100, series: "Sen")) }
-            if let c = store.cpiSeries.cumulativeChange(from: first, to: m) {
-                out.append(Point(month: m, value: (1 + c) * 100, series: "TÜFE"))
+            if let c = store.cpiSeries.cumulativeChange(from: first, to: m, basis: basis) {
+                out.append(Point(month: m, value: (1 + c) * 100, series: basis.shortTitle))
             }
         }
         return out
@@ -193,7 +217,7 @@ struct IndexChartCard: View {
                     .foregroundStyle(by: .value("Seri", p.series))
                     .symbolSize(20)
             }
-            .chartForegroundStyleScale(["Sen": Theme.personal, "TÜFE": Theme.cpi])
+            .chartForegroundStyleScale(["Sen": Theme.personal, chartBasis.shortTitle: Theme.cpi])
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
                 AxisMarks(values: .stride(by: .month, count: points.count > 16 ? 3 : 1)) { value in

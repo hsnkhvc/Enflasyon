@@ -2,11 +2,18 @@
 """TCMB'nin TÜFE tablosunu okuyup docs/cpi.json dosyasını günceller.
 
 Kullanım:  python3 scripts/update_cpi.py [--baslangic 2024-01] [--swift]
-  --swift  Uygulamayla gelen yedek veriyi (CPISeries.swift) de günceller.
+                                         [--gida AY YILLIK [AYLIK]]... [--evds-seri KOD]
+  --swift      Uygulamayla gelen yedek veriyi (CPISeries.swift) de günceller.
+  --gida       Gıda ve alkolsüz içecekler TÜFE'sini elle girer (TÜİK bülteninden), ör.
+               --gida 2026-11 31.2 1.4   (yüzde; birden çok kez verilebilir)
+  --evds-seri  Gıda TÜFE'sini TCMB EVDS'ten çeker. KOD verilmezse "01. Gıda ve alkolsüz içecekler"
+               (TP.TUKFIY2025.01, 2025=100) kullanılır. EVDS API anahtarı EVDS_API_KEY ortam
+               değişkeninden okunur (evds3.tcmb.gov.tr > Profil > API Key; ücretsiz).
+  --genel-yok  TCMB genel TÜFE tablosunu okumadan yalnızca gıda verisini işler.
 
 Var olan kayıtlardaki ek alanlar (yillikGida, aylikGida) korunur.
 """
-import argparse, datetime, html, json, pathlib, re, sys, urllib.request
+import argparse, datetime, html, json, os, pathlib, re, sys, urllib.parse, urllib.request
 
 URL = "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -32,15 +39,75 @@ def fetch_rows():
     return rows
 
 
+EVDS_URL = "https://evds3.tcmb.gov.tr/igmevdsms-dis/"
+EVDS_FOOD_SERIES = "TP.TUKFIY2025.01"  # 01. Gıda ve alkolsüz içecekler (2025=100)
+
+
+def fetch_evds(series, start, formula):
+    """EVDS'ten bir serinin aylık değerlerini {"YYYY-MM": değer} olarak döner.
+    formula: 1 = önceki döneme göre yüzde değişim (aylık), 3 = önceki yılın aynı dönemine göre (yıllık)."""
+    key = os.environ.get("EVDS_API_KEY")
+    if not key:
+        print("Uyarı: EVDS_API_KEY tanımlı değil; istek anahtarsız gönderiliyor.", file=sys.stderr)
+    y, m = start.split("-")
+    query = urllib.parse.urlencode({
+        "series": series, "startDate": f"01-{m}-{y}",
+        "endDate": datetime.date.today().strftime("%d-%m-%Y"),
+        "type": "json", "formulas": str(formula), "frequency": "5",
+    }, safe="-.")
+    # EVDS, parametreleri "?" yerine doğrudan yolun devamında bekler.
+    headers = {"User-Agent": "Mozilla/5.0"}
+    if key:
+        headers["key"] = key
+    req = urllib.request.Request(EVDS_URL + query, headers=headers)
+    payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+    out = {}
+    for item in payload.get("items", []):
+        tarih = item.get("Tarih", "")  # "2026-11"
+        value = next((v for k, v in item.items() if k.startswith(series.replace(".", "_"))), None)
+        if re.fullmatch(r"\d{4}-\d{1,2}", tarih) and value not in (None, ""):
+            yy, mm = tarih.split("-")
+            out[f"{yy}-{int(mm):02d}"] = round(float(value), 2)
+    if not out:
+        sys.exit(f"EVDS {series} serisi için veri dönmedi; seri kodunu kontrol et.")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--baslangic", default="2024-01")
     ap.add_argument("--swift", action="store_true")
+    ap.add_argument("--gida", nargs="+", action="append", metavar="AY YILLIK [AYLIK]", default=[])
+    ap.add_argument("--evds-seri", nargs="?", const=EVDS_FOOD_SERIES, metavar="KOD")
+    ap.add_argument("--genel-yok", action="store_true")
     args = ap.parse_args()
 
-    rows = fetch_rows()
+    rows = {} if args.genel_yok else fetch_rows()
     data = json.loads(JSON_PATH.read_text(encoding="utf-8")) if JSON_PATH.exists() else {}
     existing = {v["ay"]: v for v in data.get("veriler", [])}
+
+    food = {}  # ay -> (yıllık, aylık)
+    if args.evds_seri:
+        yearly = fetch_evds(args.evds_seri, args.baslangic, 3)
+        monthly = fetch_evds(args.evds_seri, args.baslangic, 1)
+        for ay, v in yearly.items():
+            food[ay] = (v, monthly.get(ay))
+    for g in args.gida:
+        if len(g) not in (2, 3) or not re.fullmatch(r"\d{4}-\d{2}", g[0]):
+            sys.exit(f"--gida biçimi: AY YILLIK [AYLIK], ör. --gida 2026-11 31.2 1.4 (verilen: {' '.join(g)})")
+        food[g[0]] = (float(g[1].replace(",", ".")), float(g[2].replace(",", ".")) if len(g) == 3 else None)
+    for ay, (annual, monthly) in food.items():
+        if ay < args.baslangic:
+            continue
+        if ay not in existing and ay not in rows:
+            print(f"Uyarı: {ay} için genel TÜFE yok, gıda verisi atlandı.")
+            continue
+        entry = existing.get(ay, {"ay": ay})
+        entry["yillikGida"] = annual
+        if monthly is not None:
+            entry["aylikGida"] = monthly
+        existing[ay] = entry
+
     for ay, (annual, monthly) in rows.items():
         if ay < args.baslangic:
             continue
@@ -51,6 +118,7 @@ def main():
     veriler = [existing[k] for k in sorted(existing)]
     data["aciklama"] = ("Kişisel Enflasyon uygulamasının indirdiği TÜFE verisi (yüzde). "
                         "Genel TÜFE: TCMB Tüketici Fiyatları tablosu (TÜİK verisi). "
+                        "Gıda: TÜFE gıda ve alkolsüz içecekler (TÜİK; EVDS veya bülten). "
                         "scripts/update_cpi.py ile güncellenir.")
     data["kaynak"] = URL
     data["guncelleme"] = datetime.date.today().isoformat()
