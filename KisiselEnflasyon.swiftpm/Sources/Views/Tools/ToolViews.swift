@@ -283,7 +283,8 @@ struct ShoppingListView: View {
         .keyboardDoneButton()
         .sheet(item: $scanFlow) { ScanFlowView(mode: $0) }
         .sheet(isPresented: $barcodeScan) {
-            BarcodeFlowView(purpose: .pick { product in add(name: product.name, product: product) })
+            BarcodeFlowView(purpose: .pick(product: { product in add(name: product.name, product: product) },
+                                           name: { add(name: $0, product: nil) }))
         }
     }
 

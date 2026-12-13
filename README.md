@@ -41,7 +41,8 @@ Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 - **Kira artışı**: 12 aylık TÜFE ortalamalarına göre değişim (TBK 344), aylık oranlardan endeksle hesaplanır.
 - **Abonelikler**: etkin tekrarlayan giderlerin aylık/yıllık toplamı ve tutar artışları.
 - **Alışveriş listesi**: fişlerdeki son fiyatlarla tahmini tutar ve en ucuz market; barkod okutarak ürün ekleme.
-- **Barkod**: Ürünler ekranında okut → fiyat geçmişi. Tanınmayan barkod bir kez fişteki ürüne bağlanır (VisionKit, cihazda; EAN-13/8, UPC, ITF-14 kontrol hanesiyle).
+- **Barkod**: Ürünler ekranında okut → fiyat geçmişi. Tanınmayan barkodun adı Open Food Facts'ten sorulur (yalnızca barkod numarası gider; kayıt yoksa elle bağlanır). Tanınmayan barkod bir kez fişteki ürüne bağlanır (VisionKit, cihazda; EAN-13/8, UPC, ITF-14 kontrol hanesiyle).
+- **Ürün adları**: fiş yazıcıları Türkçe karakter basmadığı için adlar `TurkishDisplay` sözlüğü + ünlü uyumu ile düzgün yazılır (SUTAS → Sütaş, ERIKLI → Erikli). Latin dışı OCR çöpü (Kiril) atılır. Aynı fişte iki satır olarak okunan yeni ürün tek ürün olur; açılışta eski bozuk adlar onarılır, birebir aynı ürünler birleştirilir.
 - **Market Fiyatı bağlantısı**: ürün detayında ve listede `marketfiyati.org.tr/ara?q=…` Safari'de açılır. Sitenin kullanım şartları içeriğin kopyalanmasını yasakladığı için uygulama oradan veri çekmez; izin başvurusu taslağı `docs/market-fiyati-basvuru.md`.
 - **Birim fiyat**: raf önünde iki-dört seçeneğin TL/kg, TL/L karşılaştırması.
 

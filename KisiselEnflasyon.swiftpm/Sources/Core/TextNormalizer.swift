@@ -35,24 +35,37 @@ enum TextNormalizer {
     static let stopWords: Set<String> = ["VE", "ILE", "PKT", "PAKET", "KUTU", "SISE", "PET", "CAM", "TNK", "TENEKE"]
 
     /// "Pınar Süt 1 Lt" → "PINAR SUT 1 LT"
-    static func fold(_ text: String) -> String {
+    ///
+    /// Latin dışı harf içeren kelimeler (OCR'ın ürettiği Kiril karışık çöp: "Залавqıa") atılır.
+    static func fold(_ text: String) -> String { fold(text, dropNonLatin: true) }
+
+    private static func fold(_ text: String, dropNonLatin: Bool) -> String {
         let upper = text.uppercased(with: turkishLocale)
         var out = String()
         out.reserveCapacity(upper.count)
-        for ch in upper {
-            if let mapped = foldMap[ch] {
-                out.append(mapped)
-            } else if ch.isLetter || ch.isNumber {
-                // Diğer aksanlı harfleri sadeleştir.
-                let plain = String(ch).folding(options: [.diacriticInsensitive], locale: turkishLocale)
-                out.append(contentsOf: plain)
-            } else if ch == "," || ch == "." || ch == "%" || ch == "*" || ch == "'" || ch == "-" || ch == "/" || ch == ":" {
-                out.append(ch)
-            } else {
-                out.append(" ")
+        for token in upper.split(whereSeparator: { $0.isWhitespace }) {
+            if dropNonLatin, token.contains(where: { $0.isLetter && !isLatin($0) }) { continue }
+            if !out.isEmpty { out.append(" ") }
+            for ch in token {
+                if let mapped = foldMap[ch] {
+                    out.append(mapped)
+                } else if ch.isLetter || ch.isNumber {
+                    // Diğer aksanlı harfleri sadeleştir.
+                    let plain = String(ch).folding(options: [.diacriticInsensitive], locale: turkishLocale)
+                    out.append(contentsOf: plain)
+                } else if ch == "," || ch == "." || ch == "%" || ch == "*" || ch == "'" || ch == "-" || ch == "/" || ch == ":" {
+                    out.append(ch)
+                } else {
+                    out.append(" ")
+                }
             }
         }
         return out.split(separator: " ").joined(separator: " ")
+    }
+
+    /// Latin yazısındaki harf mi (Türkçe karakterler dahil)?
+    static func isLatin(_ ch: Character) -> Bool {
+        ch.unicodeScalars.allSatisfy { $0.value < 0x250 || (0x1E00...0x1EFF).contains($0.value) }
     }
 
     /// Alias anahtarı olarak kullanılan biçim: sadeleştirilmiş, KDV oranı ve noktalama temizlenmiş.
@@ -78,10 +91,41 @@ enum TextNormalizer {
         return result
     }
 
-    /// Ekranda gösterilecek düzgün ürün adı: "PINAR SUT 1 LT" → "Pinar Sut 1 Lt"
+    /// Ekranda gösterilecek düzgün ürün adı: "PINAR SUT 1 LT" → "Pınar Süt 1 lt", "ERIKLI SU 5LT" → "Erikli Su 5lt".
     static func displayName(_ raw: String) -> String {
-        let cleaned = aliasKey(raw)
-        return cleaned.split(separator: " ").map { word -> String in
+        aliasKey(raw).split(separator: " ").map { word in
+            // "K.TAVUK" gibi noktalı/tireli parçalar ayrı ayrı işlenir.
+            var result = String()
+            var piece = String()
+            func flush() {
+                guard !piece.isEmpty else { return }
+                if piece.contains(where: { $0.isNumber }) {
+                    result += piece.lowercased(with: turkishLocale)
+                } else {
+                    let proper = TurkishDisplay.lowercase(piece)
+                    // Parçanın ilk harfi büyük; kelimenin kendisi tek parçaysa da aynı kural.
+                    result += TurkishDisplay.capitalized(proper)
+                }
+                piece = ""
+            }
+            for ch in word {
+                if ch == "." || ch == "-" || ch == "/" || ch == "'" || ch == "," || ch == ":" {
+                    flush()
+                    result.append(ch)
+                } else {
+                    piece.append(ch)
+                }
+            }
+            flush()
+            return result
+        }.joined(separator: " ")
+    }
+
+    /// Eski sürümün adlandırması (her "I" → "ı" oluyordu). Yalnızca bozuk kayıtlı adları onarmak için.
+    static func legacyDisplayName(_ raw: String) -> String {
+        var folded = fold(raw, dropNonLatin: false).replacingOccurrences(of: "*", with: " ")
+        folded = folded.split(separator: " ").filter { !($0.hasPrefix("%") && $0.count <= 3) }.joined(separator: " ")
+        return folded.split(separator: " ").map { word -> String in
             let w = String(word)
             if w.contains(where: { $0.isNumber }) { return w.lowercased(with: turkishLocale) }
             return w.prefix(1) + w.dropFirst().lowercased(with: turkishLocale)

@@ -79,6 +79,8 @@ struct Ledger: Codable, Sendable {
     mutating func commit(_ draft: ReceiptDraft, imageFileName: String? = nil) -> Receipt {
         let market = draft.market.trimmingCharacters(in: .whitespaces)
         var lines: [ReceiptLine] = []
+        // Aynı fişte aynı yeni ürün iki satırda geçiyorsa ürün bir kez oluşturulur.
+        var createdHere: [UUID] = []
         for l in draft.lines where l.include && l.totalPrice > 0 && l.quantity > 0 {
             var productID = l.productID
             let size = l.isWeighed ? 1 : max(l.packageSize, 0.000_001)
@@ -89,10 +91,17 @@ struct Ledger: Codable, Sendable {
                    draft.date >= (lastPurchaseDate(of: id) ?? .distantPast) {
                     products[index].packageSize = size
                 }
+            } else if let twin = products.first(where: { p in
+                createdHere.contains(p.id) && p.unit == l.unit && p.isWeighed == l.isWeighed
+                    && abs(p.packageSize - size) < 1e-9
+                    && TextNormalizer.fold(p.name) == TextNormalizer.fold(l.displayName)
+            }) {
+                productID = twin.id
             } else {
                 let p = TrackedProduct(name: l.displayName, category: l.category, unit: l.unit,
                                        packageSize: size, isWeighed: l.isWeighed)
                 products.append(p)
+                createdHere.append(p.id)
                 productID = p.id
             }
             let raw = l.rawText.isEmpty ? l.displayName : l.rawText
@@ -163,7 +172,48 @@ struct Ledger: Codable, Sendable {
            let t = products.firstIndex(where: { $0.id == target }), products[t].barcode == nil {
             products[t].barcode = code
         }
+        for i in shoppingItems.indices where shoppingItems[i].productID == source {
+            shoppingItems[i].productID = target
+        }
         products.removeAll { $0.id == source }
+    }
+
+    /// Adı, birimi ve paket büyüklüğü aynı olan ürünleri (aynı fişte iki satır olarak okunmuş)
+    /// ilk kaydedilene birleştirir. Kaç ürün birleştiğini döner.
+    @discardableResult
+    mutating func mergeDuplicateProducts() -> Int {
+        var merged = 0
+        var seen: [String: UUID] = [:]
+        for p in products.sorted(by: { $0.createdAt < $1.createdAt }) {
+            let key = "\(TextNormalizer.fold(p.name))|\(p.unit.rawValue)|\(p.isWeighed)|\(Int((p.packageSize * 1000).rounded()))"
+            if let target = seen[key] {
+                merge(p.id, into: target)
+                merged += 1
+            } else {
+                seen[key] = p.id
+            }
+        }
+        return merged
+    }
+
+    /// Eski sürümün bozduğu adları ("Eriklı", "Bonfıle", Kiril çöp) fişteki ham metinden yeniden üretir.
+    /// Kullanıcının kendi değiştirdiği adlara dokunmaz: yalnızca eski otomatik adla birebir aynı olanlar düzelir.
+    @discardableResult
+    mutating func repairProductNames() -> Int {
+        var repaired = 0
+        for i in products.indices {
+            let id = products[i].id
+            let raws = receipts.flatMap { $0.lines.filter { $0.productID == id }.map(\.rawText) }
+            for raw in raws where TextNormalizer.legacyDisplayName(raw) == products[i].name.trimmingCharacters(in: .whitespaces) {
+                let better = TextNormalizer.displayName(raw)
+                if !better.isEmpty, better != products[i].name {
+                    products[i].name = better
+                    repaired += 1
+                }
+                break
+            }
+        }
+        return repaired
     }
 
     mutating func mergeCPI(_ refs: [CPIReference], at date: Date = Date()) {

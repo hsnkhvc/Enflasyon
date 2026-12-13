@@ -108,8 +108,8 @@ struct BarcodeFlowView: View {
     enum Purpose {
         /// Ürünün fiyat geçmişini göster.
         case lookup
-        /// Ürünü seçip geri ver (ör. alışveriş listesine ekle).
-        case pick((TrackedProduct) -> Void)
+        /// Ürünü seçip geri ver (ör. alışveriş listesine ekle). Fişlerde yoksa yalnızca adı verilir.
+        case pick(product: (TrackedProduct) -> Void, name: (String) -> Void)
         /// Yalnızca barkod numarasını geri ver.
         case capture((String) -> Void)
     }
@@ -119,6 +119,8 @@ struct BarcodeFlowView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var code: String?
     @State private var shownProductID: UUID?
+    @State private var info: BarcodeInfo?
+    @State private var isLookingUp = false
 
     var body: some View {
         NavigationStack {
@@ -126,7 +128,11 @@ struct BarcodeFlowView: View {
                 if let id = shownProductID {
                     ProductDetailView(productID: id)
                 } else if let code {
-                    BarcodeLinkPicker(code: code) { product in found(product) }
+                    BarcodeLinkPicker(
+                        code: code, info: info, isLookingUp: isLookingUp,
+                        onLinked: { product in found(product) },
+                        onNameOnly: nameOnlyAction
+                    )
                 } else {
                     BarcodeInputView { scanned in received(scanned) }
                         .navigationTitle("Barkod okut")
@@ -151,6 +157,20 @@ struct BarcodeFlowView: View {
             found(product)
         } else {
             code = scanned
+            info = nil
+            isLookingUp = true
+            Task {
+                info = await BarcodeLookupService.lookup(scanned)
+                isLookingUp = false
+            }
+        }
+    }
+
+    private var nameOnlyAction: ((String) -> Void)? {
+        guard case .pick(_, let name) = purpose else { return nil }
+        return { value in
+            name(value)
+            dismiss()
         }
     }
 
@@ -158,7 +178,7 @@ struct BarcodeFlowView: View {
         switch purpose {
         case .lookup:
             shownProductID = product.id
-        case .pick(let done):
+        case .pick(let done, _):
             done(product)
             dismiss()
         case .capture:
@@ -167,24 +187,57 @@ struct BarcodeFlowView: View {
     }
 }
 
-/// Tanınmayan barkodu fişlerdeki bir ürüne bağlar.
+/// Tanınmayan barkodu fişlerdeki bir ürüne bağlar. Ürün adı internetten bulunduysa en benzer ürünler öne çıkar.
 struct BarcodeLinkPicker: View {
     let code: String
+    var info: BarcodeInfo?
+    var isLookingUp: Bool
     var onLinked: (TrackedProduct) -> Void
+    var onNameOnly: ((String) -> Void)?
     @Environment(DataStore.self) private var store
     @State private var search = ""
 
     private var candidates: [TrackedProduct] {
         let list = store.products.filter { $0.barcode == nil }
-        guard !search.isEmpty else {
-            return list.sorted { (store.statsByProduct[$0.id]?.lastDate ?? .distantPast) > (store.statsByProduct[$1.id]?.lastDate ?? .distantPast) }
+        if !search.isEmpty {
+            let q = TextNormalizer.fold(search)
+            return list.filter { TextNormalizer.fold($0.name).contains(q) }
         }
-        let q = TextNormalizer.fold(search)
-        return list.filter { TextNormalizer.fold($0.name).contains(q) }
+        if let info {
+            let target = TextNormalizer.tokens(info.title)
+            return list.sorted {
+                ProductMatcher.similarity(target, TextNormalizer.tokens($0.name)) >
+                    ProductMatcher.similarity(target, TextNormalizer.tokens($1.name))
+            }
+        }
+        return list.sorted { (store.statsByProduct[$0.id]?.lastDate ?? .distantPast) > (store.statsByProduct[$1.id]?.lastDate ?? .distantPast) }
     }
 
     var body: some View {
         List {
+            Section {
+                if isLookingUp {
+                    HStack { ProgressView(); Text("Ürün adı aranıyor…").foregroundStyle(.secondary) }
+                } else if let info {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(info.title).font(.headline)
+                        Text("Open Food Facts veritabanından").font(.caption).foregroundStyle(.secondary)
+                    }
+                    MarketFiyatiLink(productName: info.name)
+                    if let onNameOnly {
+                        Button { onNameOnly(info.title) } label: {
+                            Label("Listeye bu adla ekle", systemImage: "plus.circle")
+                        }
+                    }
+                } else {
+                    Text("Bu barkodun adı bulunamadı (internet yok ya da veritabanında kayıtlı değil).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Barkod \(code)")
+            }
+
             Section {
                 ForEach(candidates) { p in
                     Button {
@@ -195,19 +248,19 @@ struct BarcodeLinkPicker: View {
                     .buttonStyle(.plain)
                 }
             } header: {
-                Text("Barkod \(code)")
+                Text(info == nil ? "Hangi ürün bu?" : "Fişlerindeki hangi ürün bu?")
             } footer: {
-                Text("Bu barkod henüz bir ürüne bağlı değil. Fişlerindeki ürünlerden birini seçersen bir dahaki okutmada doğrudan tanınır. Listede yoksa ürünü bir fişte satın aldıktan sonra bağlayabilirsin.")
+                Text("Birini seçersen barkod ona bağlanır ve bir dahaki okutmada doğrudan tanınır. Barkodu başka bir ürün olarak almadıysan hiçbirini seçme.")
             }
         }
         .searchable(text: $search, prompt: "Ürün ara")
         .overlay {
-            if store.products.isEmpty {
+            if store.products.isEmpty && !isLookingUp && info == nil {
                 ContentUnavailableView("Henüz ürün yok", systemImage: "cart",
                                        description: Text("Fiş ekledikçe ürünlerin oluşur; barkodları onlara bağlayabilirsin."))
             }
         }
-        .navigationTitle("Ürünü seç")
+        .navigationTitle("Barkod")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

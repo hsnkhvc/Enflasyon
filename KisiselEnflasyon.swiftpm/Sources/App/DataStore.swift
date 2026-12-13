@@ -196,6 +196,9 @@ final class DataStore {
             let known = Set(ledger.cpi.map(\.month))
             ledger.cpi += CPIDefaults.bundled.filter { !known.contains($0.month) }
             ledger.cpi.sort { $0.month < $1.month }
+            // Eski sürümün bozduğu ürün adlarını düzelt, aynı fişte ikiye bölünmüş ürünleri birleştir.
+            ledger.repairProductNames()
+            ledger.mergeDuplicateProducts()
             // Sürüm geçişi (ör. gider takibinin eklenmesi) yapıldıysa yeni biçimde hemen kaydet.
             save()
         } catch {
