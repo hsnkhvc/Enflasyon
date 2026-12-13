@@ -33,7 +33,7 @@ struct HomeView: View {
                     // Gizli zam, oran hesaplanmasa da (ör. aynı ay içinde paket küçüldüyse) gösterilir.
                     ForEach(store.hiddenIncreases.prefix(3)) { hidden in
                         if let p = store.product(hidden.productID) {
-                            NavigationLink(value: ProductRoute(id: p.id)) {
+                            NavigationLink { ProductDetailView(productID: p.id) } label: {
                                 HiddenIncreaseRow(item: hidden, product: p)
                             }
                             .buttonStyle(.plain)
@@ -44,8 +44,6 @@ struct HomeView: View {
                 .padding()
             }
             .navigationTitle("Enflasyonum")
-            .navigationDestination(for: ProductRoute.self) { r in ProductDetailView(productID: r.id) }
-            .navigationDestination(for: ReceiptRoute.self) { r in ReceiptDetailView(receiptID: r.id) }
             .toolbar {
                 if store.result.hasResult {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -253,7 +251,7 @@ struct TopIncreasesCard: View {
             Card {
                 Text("Son 3 ayda en çok zamlananlar").font(.headline)
                 ForEach(top, id: \.product.id) { item in
-                    NavigationLink(value: ProductRoute(id: item.product.id)) {
+                    NavigationLink { ProductDetailView(productID: item.product.id) } label: {
                         HStack {
                             Text(item.product.name).lineLimit(1)
                             Spacer()
@@ -426,7 +424,7 @@ struct CollectingDataCard: View {
                 Divider()
                 Text("Takip edilen fiyatlar").font(.subheadline.weight(.semibold))
                 ForEach(tracked.prefix(8), id: \.0.id) { item in
-                    NavigationLink(value: ProductRoute(id: item.0.id)) {
+                    NavigationLink { ProductDetailView(productID: item.0.id) } label: {
                         HStack {
                             Text(item.0.name).lineLimit(1)
                             Spacer()

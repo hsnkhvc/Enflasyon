@@ -148,7 +148,7 @@ struct TopTenCard: View {
                 Text("Henüz yeterli tekrar alım yok.").foregroundStyle(.secondary)
             }
             ForEach(Array(top.enumerated()), id: \.element.product.id) { i, item in
-                NavigationLink(value: ProductRoute(id: item.product.id)) {
+                NavigationLink { ProductDetailView(productID: item.product.id) } label: {
                     HStack {
                         Text("\(i + 1).").foregroundStyle(.secondary).frame(width: 24, alignment: .leading)
                         Text(item.product.name).lineLimit(1)

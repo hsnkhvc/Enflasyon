@@ -16,7 +16,7 @@ struct ReceiptsView: View {
                 ForEach(grouped, id: \.0) { month, receipts in
                     Section {
                         ForEach(receipts) { r in
-                            NavigationLink(value: ReceiptRoute(id: r.id)) { ReceiptRow(receipt: r) }
+                            NavigationLink { ReceiptDetailView(receiptID: r.id) } label: { ReceiptRow(receipt: r) }
                         }
                         .onDelete { offsets in
                             for i in offsets { store.deleteReceipt(receipts[i]) }
@@ -94,7 +94,7 @@ struct ReceiptDetailView: View {
                 Section("Ürünler") {
                     ForEach(receipt.lines) { line in
                         let product = store.product(line.productID)
-                        NavigationLink(value: ProductRoute(id: line.productID ?? UUID())) {
+                        NavigationLink { ProductDetailView(productID: line.productID ?? UUID()) } label: {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text(product?.name ?? line.rawText)
