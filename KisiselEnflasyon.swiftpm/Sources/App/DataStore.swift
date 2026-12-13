@@ -13,8 +13,16 @@ final class DataStore {
     /// Kayıtlı veri okunamadıysa ana ekranda gösterilecek uyarı.
     var dataWarning: String?
     var isRefreshingCPI = false
-    /// Bir bütçe limiti eşiği (%80) ya da limiti geçtiğinde gösterilecek uyarı metni.
-    var budgetAlert: String?
+    /// Ortak örnek: uygulama ve Siri/Kısayol işlemleri aynı veriyi kullanır.
+    static let shared = DataStore()
+
+    /// Ekranda gösterilecek sıradaki uyarı (bütçe, fiyat artışı). Birden çoksa sırayla gösterilir.
+    struct Notice: Equatable {
+        var title: String
+        var message: String
+    }
+    var notice: Notice?
+    private var noticeQueue: [Notice] = []
     private var budgetLevels: [UUID: BudgetLevel] = [:]
     private var budgetMonth: MonthKey?
 
@@ -77,8 +85,13 @@ final class DataStore {
                 fileName = name
             }
         }
-        ledger.commit(draft, imageFileName: fileName)
+        let receipt = ledger.commit(draft, imageFileName: fileName)
         changed()
+        let rises = PriceRiseDetector.rises(in: receipt, ledger: ledger)
+        if !rises.isEmpty {
+            let lines = rises.map { "• \($0.name): \(Fmt.signedPercent($0.change, digits: 0)) (\(Fmt.unitPrice($0.previousUnitPrice, unit: $0.unit)) → \(Fmt.unitPrice($0.newUnitPrice, unit: $0.unit)))" }
+            post(Notice(title: "Geçen seferden pahalı", message: lines.joined(separator: "\n")))
+        }
     }
 
     func deleteReceipt(_ receipt: Receipt) {
@@ -202,11 +215,30 @@ final class DataStore {
         let worse = BudgetService.worsened(previous: budgetLevels, now: statuses)
         budgetLevels = Dictionary(statuses.map { ($0.limit.id, $0.level) }, uniquingKeysWith: { a, _ in a })
         guard !worse.isEmpty else { return }
-        let text = worse.map { budgetMessage($0) }.joined(separator: "\n\n")
-        // İşlem ekleme sayfası kapanırken uyarı gösterilemez; kısa süre bekle.
+        post(Notice(title: "Bütçe uyarısı", message: worse.map { budgetMessage($0) }.joined(separator: "\n\n")))
+    }
+
+    /// Uyarıyı kuyruğa ekler. Sayfa kapanırken gösterilemediği için kısa süre bekler.
+    private func post(_ new: Notice) {
+        noticeQueue.append(new)
         Task {
             try? await Task.sleep(nanoseconds: 700_000_000)
-            budgetAlert = text
+            showNextNotice()
+        }
+    }
+
+    private func showNextNotice() {
+        guard notice == nil, !noticeQueue.isEmpty else { return }
+        notice = noticeQueue.removeFirst()
+    }
+
+    /// Uyarı kapatılınca sıradakini göster.
+    func dismissNotice() {
+        notice = nil
+        guard !noticeQueue.isEmpty else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            showNextNotice()
         }
     }
 
@@ -286,29 +318,55 @@ final class DataStore {
     }
 
     /// Dışa aktarım için CSV (Excel'de açılır).
-    func exportCSV() -> URL? {
-        var rows = ["Tarih;Market;Fişteki metin;Ürün;Kategori;Miktar;Paket;Birim;Tutar (TL);Birim fiyat"]
-        for r in ledger.receipts.sorted(by: { $0.date < $1.date }) {
-            for l in r.lines {
-                let p = ledger.product(l.productID)
-                let fields = [
-                    Fmt.shortDate(r.date), r.market, l.rawText, p?.name ?? "", p?.category.title ?? "",
-                    Fmt.trimmed(l.quantity, maxDigits: 3), Fmt.trimmed(l.packageSize, maxDigits: 3), l.unit.label,
-                    Fmt.number(l.totalPrice), l.unitPrice.map { Fmt.number($0) } ?? "",
-                ]
-                rows.append(fields.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ";"))
-            }
-        }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("kisisel-enflasyon.csv")
+    func exportCSV() -> URL? { writeCSV(CSVExport.receiptLines(ledger), name: "kisisel-enflasyon-fis-satirlari.csv") }
+
+    func exportTransactionsCSV() -> URL? { writeCSV(CSVExport.transactions(ledger), name: "kisisel-enflasyon-islemler.csv") }
+
+    private func writeCSV(_ text: String, name: String) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         // Excel'in Türkçe karakterleri doğru okuması için BOM.
-        let content = "\u{FEFF}" + rows.joined(separator: "\n")
         do {
-            try content.write(to: url, atomically: true, encoding: .utf8)
+            try ("\u{FEFF}" + text).write(to: url, atomically: true, encoding: .utf8)
             return url
         } catch {
             return nil
         }
     }
+
+    /// Tam yedek (JSON). Fiş fotoğrafları dahil değildir.
+    func backupFile() -> URL? {
+        guard let data = try? ledger.backupData() else { return nil }
+        let stamp = Fmt.shortDate(Date()).replacingOccurrences(of: ".", with: "-").replacingOccurrences(of: "/", with: "-")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("kisisel-enflasyon-yedek-\(stamp).json")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    /// Yedekten geri yükler. Geçerli bir yedek değilse hiçbir şey değişmez ve false döner.
+    /// Geri yüklemeden önce mevcut veri Documents klasörüne yedeklenir.
+    func restore(from data: Data) -> Bool {
+        guard let restored = Ledger.restored(from: data) else { return false }
+        if let current = try? Data(contentsOf: fileURL) {
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            let backup = fileURL.deletingLastPathComponent().appendingPathComponent("geri-yukleme-oncesi-\(stamp).json")
+            try? current.write(to: backup, options: .atomic)
+        }
+        saveBlocked = false
+        ledger = restored
+        ledger.repairProductNames()
+        ledger.mergeDuplicateProducts()
+        primeBudgets()      // Geri yüklenen veriden dolayı bütçe uyarısı çıkmasın.
+        changed()
+        return true
+    }
+
+    func yearReview(_ year: Int) -> YearReview { YearReview.make(year: year, ledger: ledger) }
+    var reviewYears: [Int] { YearReview.availableYears(ledger: ledger) }
+    var suggestedSalaries: (old: Decimal?, new: Decimal?) { PurchasingPower.suggestedSalaries(ledger: ledger) }
 
     // MARK: - Gider takibi
 

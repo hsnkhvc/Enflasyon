@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct KisiselEnflasyonApp: App {
-    @State private var store = DataStore()
+    @State private var store = DataStore.shared
     @State private var premium = PremiumStore()
     @State private var lock = AppLock()
     @AppStorage("onboardingDone") private var onboardingDone = false
@@ -96,11 +96,11 @@ struct RootView: View {
                 .tabItem { Label("Ayarlar", systemImage: "gearshape") }
         }
         .sheet(isPresented: $showAdd) { AddTransactionView() }
-        .alert("Bütçe uyarısı", isPresented: Binding(get: { store.budgetAlert != nil },
-                                                    set: { if !$0 { store.budgetAlert = nil } })) {
+        .alert(store.notice?.title ?? "", isPresented: Binding(get: { store.notice != nil },
+                                                              set: { if !$0 { store.dismissNotice() } })) {
             Button("Tamam", role: .cancel) {}
         } message: {
-            Text(store.budgetAlert ?? "")
+            Text(store.notice?.message ?? "")
         }
     }
 }

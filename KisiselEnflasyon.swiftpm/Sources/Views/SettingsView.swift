@@ -115,6 +115,7 @@ struct SettingsView: View {
                     LabeledContent("Fiş", value: "\(store.receipts.count)")
                     LabeledContent("Ürün", value: "\(store.products.count)")
                     LabeledContent("İşlem", value: "\(store.transactions.count)")
+                    NavigationLink { DataExportView() } label: { Label("Dışa aktar ve yedekle", systemImage: "square.and.arrow.up") }
                     Button("Örnek veri yükle") { store.loadSampleData() }
                     Button("Tüm verileri sil", role: .destructive) { confirmDeleteAll = true }
                 }

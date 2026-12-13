@@ -50,6 +50,11 @@ Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 ### Gider takibi kuralları
 
 - **Bütçe limitleri**: kategori başına (ya da tüm giderler için) aylık limit. Özet ekranında kalan tutar, yüzde ve ay sonu tahmini (en az 7 gün geçmişse, ayın hızıyla). Limitin %80'ine ulaşınca ve aşınca uygulama açıkken uyarı çıkar (her eşik bir kez); limit koyarken zaten aşılmışsa ayrıca uyarı çıkmaz. Kategori silinince limiti de silinir.
+- **Dışa aktarma ve yedek** (Ayarlar → Dışa aktar ve yedekle): gelir/giderler ve fiş satırları CSV (Excel için, `;` ayraçlı, formül enjeksiyonuna karşı korumalı); tüm verinin JSON yedeği ve yedekten geri yükleme (geri yüklemeden önce mevcut veri Documents'a ayrıca kaydedilir; daha yeni sürüm/bozuk dosya reddedilir). Fiş fotoğrafları yedeğe dahil değildir.
+- **Siri ve Kısayollar**: "Harcama ekle" (tutar, kategori, not, kartla) ve "Bu ay özeti" eylemleri. Kısayollar'da Apple Pay "Ödeme" otomasyonuna bağlanarak harcama otomatik girilebilir. Türkçe Siri ifadelerinin tanınması doğrulanmadı.
+- **Geçen seferden pahalı**: fiş kaydedilince bir ürün önceki alışa göre ≥%10 pahalıysa bildirim çıkar.
+- **Yıl özeti**: seçilen yılın gelir/gider, en çok harcanan kategoriler, en yoğun ay, en çok zamlanan ürünler, kişisel ve resmi enflasyon; paylaşılabilir kart.
+- **Maaşın alım gücü**: eski ve yeni maaşın enflasyona karşı reel değişimi.
 
 - Tutarlar `Decimal`; ekranda `₺1.234,56`.
 - Taksit: toplam / n kuruşa yuvarlanır, fark ilk taksite eklenir. Kartlı alışverişte taksitler ekstre kesim tarihlerine düşer; kesimden sonraki alışverişin ilk taksiti sonraki ekstreye yazılır. Plan düzenlenince geçmiş taksitler değişmez.

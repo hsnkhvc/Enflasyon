@@ -14,6 +14,8 @@ struct ToolsCard: View {
                 tool("Kira artışı", "house.fill", .purple, "Yasal üst sınır") { RentCalculatorView() }
                 tool("Abonelikler", "repeat", .blue, subscriptionsSubtitle) { SubscriptionsView() }
                 tool("Birim fiyat", "scalemass.fill", .orange, "Hangisi ucuz?") { UnitPriceCalculatorView() }
+                tool("Yıl özeti", "sparkles", .pink, "Paylaşılabilir kart") { YearReviewView() }
+                tool("Maaşın alım gücü", "banknote.fill", .teal, "Enflasyona karşı") { PurchasingPowerView() }
             }
         }
     }
