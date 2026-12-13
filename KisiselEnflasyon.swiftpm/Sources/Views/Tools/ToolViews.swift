@@ -209,6 +209,7 @@ struct ShoppingListView: View {
     @Environment(DataStore.self) private var store
     @State private var newText = ""
     @State private var scanFlow: ScanFlowView.Mode?
+    @State private var barcodeScan = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -239,7 +240,7 @@ struct ShoppingListView: View {
                     .buttonStyle(.plain)
                 }
             } footer: {
-                Text("Fişlerindeki bir ürünü seçersen son fiyatından tahmini tutar ve en ucuz market gösterilir.")
+                Text("Fişlerindeki bir ürünü seçersen ya da barkodunu okutursan son fiyatından tahmini tutar ve en ucuz market gösterilir. Bir ürünü basılı tutarak Market Fiyatı sitesinde karşılaştırabilirsin.")
             }
 
             if !open.isEmpty {
@@ -271,12 +272,19 @@ struct ShoppingListView: View {
         .navigationTitle("Alışveriş listesi")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button { barcodeScan = true } label: { Image(systemName: "barcode.viewfinder") }
+                    .accessibilityLabel("Barkod okut")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { scanFlow = .scan } label: { Image(systemName: "doc.viewfinder") }
                     .accessibilityLabel("Fiş tara")
             }
         }
         .keyboardDoneButton()
         .sheet(item: $scanFlow) { ScanFlowView(mode: $0) }
+        .sheet(isPresented: $barcodeScan) {
+            BarcodeFlowView(purpose: .pick { product in add(name: product.name, product: product) })
+        }
     }
 
     private func add(name: String, product: TrackedProduct?) {
@@ -327,6 +335,9 @@ struct ShoppingListView: View {
                     }
                 }
             }
+        }
+        .contextMenu {
+            MarketFiyatiLink(productName: item.name)
         }
     }
 }

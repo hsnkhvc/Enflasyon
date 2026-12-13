@@ -13,6 +13,7 @@ struct ProductsView: View {
     @State private var search = ""
     @State private var sort: SortOrder = .change
     @State private var category: ProductCategory?
+    @State private var scanning = false
 
     private var items: [TrackedProduct] {
         var list = store.products
@@ -47,6 +48,10 @@ struct ProductsView: View {
             .navigationTitle("Ürünler")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { scanning = true } label: { Image(systemName: "barcode.viewfinder") }
+                        .accessibilityLabel("Barkod okut")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker("Sırala", selection: $sort) {
                             ForEach(SortOrder.allCases) { Text($0.rawValue).tag($0) }
@@ -62,6 +67,7 @@ struct ProductsView: View {
                     }
                 }
             }
+            .sheet(isPresented: $scanning) { BarcodeFlowView(purpose: .lookup) }
         }
     }
 }
@@ -160,6 +166,7 @@ struct ProductDetailView: View {
             Section("Bilgiler") {
                 LabeledContent("Kategori", value: product.category.title)
                 LabeledContent("Satış", value: product.isWeighed ? "Tartılarak (\(product.unit.label))" : Fmt.size(product.packageSize, unit: product.unit))
+                LabeledContent("Barkod", value: product.barcode ?? "Bağlı değil")
                 if let s = stats {
                     LabeledContent("Alım sayısı", value: "\(s.purchaseCount)")
                     LabeledContent("Toplam harcama", value: Fmt.tl(s.totalSpend))
@@ -182,6 +189,14 @@ struct ProductDetailView: View {
                         }
                     }
                 }
+            }
+
+            Section {
+                MarketFiyatiLink(productName: product.name)
+            } header: {
+                Text("Diğer marketler")
+            } footer: {
+                Text("Ticaret Bakanlığı'nın Market Fiyatı sitesinde bu ürünü arar; zincir marketlerin güncel fiyatlarını orada görebilirsin. Uygulama siteden veri almaz.")
             }
 
             Section {
@@ -214,6 +229,12 @@ struct ProductEditView: View {
     @State var product: TrackedProduct
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var scanning = false
+    @State private var barcodeText = ""
+
+    private var barcodeInvalid: Bool {
+        !barcodeText.trimmingCharacters(in: .whitespaces).isEmpty && Barcode.normalize(barcodeText) == nil
+    }
 
     var body: some View {
         NavigationStack {
@@ -230,6 +251,24 @@ struct ProductEditView: View {
                 if !product.isWeighed {
                     DecimalField(title: "Güncel paket", value: $product.packageSize, suffix: product.unit.label)
                 }
+                Section {
+                    HStack {
+                        TextField("Barkod (isteğe bağlı)", text: $barcodeText)
+                            .keyboardType(.numberPad)
+                        Button { scanning = true } label: { Image(systemName: "barcode.viewfinder") }
+                            .accessibilityLabel("Barkod okut")
+                    }
+                } footer: {
+                    if barcodeInvalid {
+                        Text("Bu numara geçerli bir barkod değil.").foregroundStyle(.red)
+                    } else {
+                        Text("Barkodu bağlarsan Ürünler'de ve alışveriş listesinde okutarak bu ürünü bulursun.")
+                    }
+                }
+            }
+            .onAppear { barcodeText = product.barcode ?? "" }
+            .sheet(isPresented: $scanning) {
+                BarcodeFlowView(purpose: .capture { barcodeText = $0 })
             }
             .navigationTitle("Ürünü düzenle")
             .navigationBarTitleDisplayMode(.inline)
@@ -238,10 +277,12 @@ struct ProductEditView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet") {
+                        let trimmed = barcodeText.trimmingCharacters(in: .whitespaces)
+                        product.barcode = trimmed.isEmpty ? nil : Barcode.normalize(trimmed)
                         store.update(product)
                         dismiss()
                     }
-                    .disabled(product.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(product.name.trimmingCharacters(in: .whitespaces).isEmpty || barcodeInvalid)
                 }
             }
         }

@@ -40,7 +40,9 @@ Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 - **Birikimler**: altın (gram, 22 ayar, çeyrek, yarım, tam, cumhuriyet), döviz ve diğer varlıklar; alış fiyatına göre kâr/zarar, alıştan bu yana TÜFE'ye göre reel getiri. Kurlar TCMB `today.xml`, altın `api.gold-api.com` ons fiyatı × dolar kuru (has altın değeri); fiyat elle de girilebilir.
 - **Kira artışı**: 12 aylık TÜFE ortalamalarına göre değişim (TBK 344), aylık oranlardan endeksle hesaplanır.
 - **Abonelikler**: etkin tekrarlayan giderlerin aylık/yıllık toplamı ve tutar artışları.
-- **Alışveriş listesi**: fişlerdeki son fiyatlarla tahmini tutar ve en ucuz market.
+- **Alışveriş listesi**: fişlerdeki son fiyatlarla tahmini tutar ve en ucuz market; barkod okutarak ürün ekleme.
+- **Barkod**: Ürünler ekranında okut → fiyat geçmişi. Tanınmayan barkod bir kez fişteki ürüne bağlanır (VisionKit, cihazda; EAN-13/8, UPC, ITF-14 kontrol hanesiyle).
+- **Market Fiyatı bağlantısı**: ürün detayında ve listede `marketfiyati.org.tr/ara?q=…` Safari'de açılır. Sitenin kullanım şartları içeriğin kopyalanmasını yasakladığı için uygulama oradan veri çekmez; izin başvurusu taslağı `docs/market-fiyati-basvuru.md`.
 - **Birim fiyat**: raf önünde iki-dört seçeneğin TL/kg, TL/L karşılaştırması.
 
 ### Gider takibi kuralları

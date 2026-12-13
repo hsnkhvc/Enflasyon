@@ -158,6 +158,11 @@ struct Ledger: Codable, Sendable {
         for a in aliases.indices where aliases[a].productID == source {
             aliases[a].productID = target
         }
+        // Hedefin barkodu yoksa kaynağınki taşınır.
+        if let code = product(source)?.barcode,
+           let t = products.firstIndex(where: { $0.id == target }), products[t].barcode == nil {
+            products[t].barcode = code
+        }
         products.removeAll { $0.id == source }
     }
 

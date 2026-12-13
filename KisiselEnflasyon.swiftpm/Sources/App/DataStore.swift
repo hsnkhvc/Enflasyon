@@ -81,7 +81,18 @@ final class DataStore {
 
     func update(_ product: TrackedProduct) {
         ledger.update(product)
+        // Barkod aynı anda tek üründe olabilir; biçimi de burada düzeltilir.
+        ledger.assignBarcode(product.barcode, to: product.id)
         changed()
+    }
+
+    func product(barcode: String) -> TrackedProduct? { ledger.product(barcode: barcode) }
+
+    @discardableResult
+    func assignBarcode(_ code: String, to productID: UUID) -> Bool {
+        guard ledger.assignBarcode(code, to: productID) else { return false }
+        changed()
+        return true
     }
 
     func deleteProduct(_ id: UUID) {

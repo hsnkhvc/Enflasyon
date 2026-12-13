@@ -181,7 +181,7 @@ struct PrivacyView: View {
                 Text("Verilerin telefonunda kalır").font(.title2.bold())
                 Text("Fiş fotoğrafları ve okunan metinler yalnızca bu cihazda işlenir ve saklanır. Uygulamanın bir sunucusu yoktur; hesap oluşturman gerekmez.")
                 Text("Gelir ve gider kayıtların da yalnızca bu cihazdadır. Kart numarası, IBAN veya hesap numarası hiçbir yerde istenmez ve saklanmaz; kartlar yalnızca verdiğin adla tutulur.")
-                Text("İnternete yalnızca TÜFE oranlarını indirmek, Birikimler ekranında güncel kurları (TCMB) ve altın fiyatını (gold-api.com) almak ve App Store abonelik işlemleri için bağlanılır. Bu isteklerde senin verilerin gönderilmez.")
+                Text("İnternete yalnızca TÜFE oranlarını indirmek, Birikimler ekranında güncel kurları (TCMB) ve altın fiyatını (gold-api.com) almak ve App Store abonelik işlemleri için bağlanılır. Market Fiyatı düğmesi yalnızca sen dokunduğunda siteyi Safari'de açar. Barkod okutma telefonunda yapılır. Bu isteklerde senin verilerin gönderilmez.")
                 Text("Uygulamayı sildiğinde tüm veriler silinir. Ayarlar > Tüm verileri sil ile istediğin an temizleyebilirsin.")
             }
             .padding()
