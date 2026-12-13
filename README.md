@@ -36,6 +36,13 @@ Market fişlerini okuyup kullanıcının kendi sepetinin enflasyonunu hesaplayan
 
 Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 
+**Araçlar** (Özet ekranında):
+- **Birikimler**: altın (gram, 22 ayar, çeyrek, yarım, tam, cumhuriyet), döviz ve diğer varlıklar; alış fiyatına göre kâr/zarar, alıştan bu yana TÜFE'ye göre reel getiri. Kurlar TCMB `today.xml`, altın `api.gold-api.com` ons fiyatı × dolar kuru (has altın değeri); fiyat elle de girilebilir.
+- **Kira artışı**: 12 aylık TÜFE ortalamalarına göre değişim (TBK 344), aylık oranlardan endeksle hesaplanır.
+- **Abonelikler**: etkin tekrarlayan giderlerin aylık/yıllık toplamı ve tutar artışları.
+- **Alışveriş listesi**: fişlerdeki son fiyatlarla tahmini tutar ve en ucuz market.
+- **Birim fiyat**: raf önünde iki-dört seçeneğin TL/kg, TL/L karşılaştırması.
+
 ### Gider takibi kuralları
 
 - Tutarlar `Decimal`; ekranda `₺1.234,56`.

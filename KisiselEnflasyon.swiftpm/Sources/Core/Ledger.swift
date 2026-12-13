@@ -19,6 +19,11 @@ struct Ledger: Codable, Sendable {
     var cards: [CreditCard] = []
     var recurringRules: [RecurringRule] = []
 
+    // Araçlar
+    var shoppingItems: [ShoppingItem] = []
+    var holdings: [SavingsHolding] = []
+    var quotes: [AssetQuote] = []
+
     var isEmpty: Bool { receipts.isEmpty }
 
     func product(_ id: UUID?) -> TrackedProduct? {
@@ -181,6 +186,9 @@ extension Ledger {
         installmentPlans = try c.decodeIfPresent([InstallmentPlan].self, forKey: .installmentPlans) ?? []
         cards = try c.decodeIfPresent([CreditCard].self, forKey: .cards) ?? []
         recurringRules = try c.decodeIfPresent([RecurringRule].self, forKey: .recurringRules) ?? []
+        shoppingItems = try c.decodeIfPresent([ShoppingItem].self, forKey: .shoppingItems) ?? []
+        holdings = try c.decodeIfPresent([SavingsHolding].self, forKey: .holdings) ?? []
+        quotes = try c.decodeIfPresent([AssetQuote].self, forKey: .quotes) ?? []
         version = storedVersion
         migrate()
     }
@@ -366,5 +374,51 @@ extension Ledger {
         transactions += new
         sortTransactions()
         return new.count
+    }
+}
+
+// MARK: - Alışveriş listesi ve birikimler
+
+extension Ledger {
+    mutating func upsert(_ item: ShoppingItem) {
+        if let i = shoppingItems.firstIndex(where: { $0.id == item.id }) { shoppingItems[i] = item } else { shoppingItems.append(item) }
+    }
+
+    mutating func deleteShoppingItem(_ id: UUID) {
+        shoppingItems.removeAll { $0.id == id }
+    }
+
+    mutating func clearDoneShoppingItems() {
+        shoppingItems.removeAll(where: \.isDone)
+    }
+
+    mutating func upsert(_ holding: SavingsHolding) {
+        if let i = holdings.firstIndex(where: { $0.id == holding.id }) { holdings[i] = holding } else { holdings.append(holding) }
+    }
+
+    mutating func deleteHolding(_ id: UUID) {
+        holdings.removeAll { $0.id == id }
+    }
+
+    func quote(_ asset: SavingsAsset) -> AssetQuote? {
+        quotes.first { $0.asset == asset }
+    }
+
+    /// Otomatik fiyatları günceller; kullanıcının elle girdiği fiyatlara dokunmaz.
+    mutating func mergeAutomaticQuotes(_ new: [AssetQuote]) {
+        for q in new {
+            if let i = quotes.firstIndex(where: { $0.asset == q.asset }) {
+                if !quotes[i].isManual { quotes[i] = q }
+            } else {
+                quotes.append(q)
+            }
+        }
+    }
+
+    mutating func setManualQuote(_ asset: SavingsAsset, price: Decimal?, date: Date = Date()) {
+        quotes.removeAll { $0.asset == asset }
+        if let price, price > 0 {
+            quotes.append(AssetQuote(asset: asset, price: Money.round(price, scale: 4), date: date, isManual: true))
+        }
     }
 }

@@ -26,6 +26,7 @@ struct SummaryView: View {
                     }
                     DuePaymentsCard(month: month)
                     InflationMiniCard(action: openInflation)
+                    ToolsCard()
                     recentCard
                 }
                 .padding()
