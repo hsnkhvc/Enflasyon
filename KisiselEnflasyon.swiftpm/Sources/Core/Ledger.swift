@@ -18,6 +18,7 @@ struct Ledger: Codable, Sendable {
     var installmentPlans: [InstallmentPlan] = []
     var cards: [CreditCard] = []
     var recurringRules: [RecurringRule] = []
+    var budgets: [BudgetLimit] = []
 
     // Araçlar
     var shoppingItems: [ShoppingItem] = []
@@ -258,6 +259,7 @@ extension Ledger {
         installmentPlans = try c.decodeIfPresent([InstallmentPlan].self, forKey: .installmentPlans) ?? []
         cards = try c.decodeIfPresent([CreditCard].self, forKey: .cards) ?? []
         recurringRules = try c.decodeIfPresent([RecurringRule].self, forKey: .recurringRules) ?? []
+        budgets = try c.decodeIfPresent([BudgetLimit].self, forKey: .budgets) ?? []
         shoppingItems = try c.decodeIfPresent([ShoppingItem].self, forKey: .shoppingItems) ?? []
         holdings = try c.decodeIfPresent([SavingsHolding].self, forKey: .holdings) ?? []
         quotes = try c.decodeIfPresent([AssetQuote].self, forKey: .quotes) ?? []
@@ -405,9 +407,11 @@ extension Ledger {
         guard let c = category(id) else { return }
         if c.isDefault {
             if let i = categories.firstIndex(where: { $0.id == id }) { categories[i].isHidden = true }
+            budgets.removeAll { $0.categoryID == id }
             return
         }
         categories.removeAll { $0.id == id }
+        budgets.removeAll { $0.categoryID == id }
         for i in transactions.indices where transactions[i].categoryID == id { transactions[i].categoryID = nil }
         for i in installmentPlans.indices where installmentPlans[i].categoryID == id { installmentPlans[i].categoryID = nil }
         for i in recurringRules.indices where recurringRules[i].categoryID == id { recurringRules[i].categoryID = nil }

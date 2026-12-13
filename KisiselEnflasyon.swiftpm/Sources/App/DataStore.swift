@@ -13,6 +13,10 @@ final class DataStore {
     /// Kayıtlı veri okunamadıysa ana ekranda gösterilecek uyarı.
     var dataWarning: String?
     var isRefreshingCPI = false
+    /// Bir bütçe limiti eşiği (%80) ya da limiti geçtiğinde gösterilecek uyarı metni.
+    var budgetAlert: String?
+    private var budgetLevels: [UUID: BudgetLevel] = [:]
+    private var budgetMonth: MonthKey?
 
     private let fileURL: URL
     private let imagesURL: URL
@@ -24,6 +28,7 @@ final class DataStore {
         try? FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
         load()
         recompute()
+        primeBudgets()
     }
 
     // MARK: Okuma kolaylıkları
@@ -158,12 +163,69 @@ final class DataStore {
         }
     }
 
+    // MARK: Bütçe
+
+    var budgets: [BudgetLimit] { ledger.budgets }
+
+    func budgetStatuses(for month: MonthKey) -> [BudgetStatus] {
+        BudgetService.statuses(limits: ledger.budgets, analytics: analytics, month: month)
+    }
+
+    func budgetName(_ limit: BudgetLimit) -> String {
+        limit.categoryID == nil ? "Tüm giderler" : (category(limit.categoryID)?.name ?? "Kategori")
+    }
+
+    func save(_ budget: BudgetLimit) {
+        ledger.upsertBudget(budget)
+        primeBudgets()      // Limit koyarken zaten aşılmış olsa bile ayrıca uyarı çıkmaz; ekranda görünür.
+        changed()
+    }
+
+    func deleteBudget(_ id: UUID) {
+        ledger.deleteBudget(id)
+        primeBudgets()
+        changed()
+    }
+
+    /// Mevcut durumu uyarı vermeden kaydeder.
+    private func primeBudgets() {
+        let month = MonthKey(Date())
+        budgetMonth = month
+        budgetLevels = Dictionary(budgetStatuses(for: month).map { ($0.limit.id, $0.level) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Her değişiklikten sonra bu ayın bütçelerine bakar; eşik ya da limit yeni aşıldıysa uyarı hazırlar.
+    private func checkBudgets() {
+        let month = MonthKey(Date())
+        guard budgetMonth == month else { primeBudgets(); return }
+        let statuses = budgetStatuses(for: month)
+        let worse = BudgetService.worsened(previous: budgetLevels, now: statuses)
+        budgetLevels = Dictionary(statuses.map { ($0.limit.id, $0.level) }, uniquingKeysWith: { a, _ in a })
+        guard !worse.isEmpty else { return }
+        let text = worse.map { budgetMessage($0) }.joined(separator: "\n\n")
+        // İşlem ekleme sayfası kapanırken uyarı gösterilemez; kısa süre bekle.
+        Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            budgetAlert = text
+        }
+    }
+
+    private func budgetMessage(_ status: BudgetStatus) -> String {
+        let name = budgetName(status.limit)
+        if status.level == .over {
+            let verb = status.spent > status.limit.amount ? "limit aşıldı" : "limit doldu"
+            return "\(name): \(verb). \(Fmt.money(status.spent)) harcandı, limit \(Fmt.money(status.limit.amount))."
+        }
+        return "\(name): limitin %\(Int(status.ratio * 100)) kadarı kullanıldı. Kalan \(Fmt.money(status.remaining))."
+    }
+
     // MARK: İç işler
 
     private func changed() {
         recompute()
         save()
         scheduleCardReminders()
+        checkBudgets()
     }
 
     private func recompute() {

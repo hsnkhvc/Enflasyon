@@ -24,6 +24,7 @@ struct SummaryView: View {
                             path.append(CategoryMonthRoute(categoryID: id, month: month))
                         }
                     }
+                    BudgetCard(month: month)
                     DuePaymentsCard(month: month)
                     InflationMiniCard(action: openInflation)
                     ToolsCard()

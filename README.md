@@ -49,6 +49,8 @@ Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 
 ### Gider takibi kuralları
 
+- **Bütçe limitleri**: kategori başına (ya da tüm giderler için) aylık limit. Özet ekranında kalan tutar, yüzde ve ay sonu tahmini (en az 7 gün geçmişse, ayın hızıyla). Limitin %80'ine ulaşınca ve aşınca uygulama açıkken uyarı çıkar (her eşik bir kez); limit koyarken zaten aşılmışsa ayrıca uyarı çıkmaz. Kategori silinince limiti de silinir.
+
 - Tutarlar `Decimal`; ekranda `₺1.234,56`.
 - Taksit: toplam / n kuruşa yuvarlanır, fark ilk taksite eklenir. Kartlı alışverişte taksitler ekstre kesim tarihlerine düşer; kesimden sonraki alışverişin ilk taksiti sonraki ekstreye yazılır. Plan düzenlenince geçmiş taksitler değişmez.
 - Kart dönemi: önceki kesim günü + 1 → bu ayın kesim günü; ayda olmayan gün ayın son günü olur.

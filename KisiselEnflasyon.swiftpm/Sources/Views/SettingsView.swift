@@ -30,6 +30,7 @@ struct SettingsView: View {
                 }
 
                 Section("Gider takibi") {
+                    NavigationLink { BudgetsView() } label: { Label("Bütçe limitleri", systemImage: "target") }
                     NavigationLink { CategoriesView() } label: { Label("Kategoriler", systemImage: "tag") }
                     NavigationLink { CardsView() } label: { Label("Kartlar", systemImage: "creditcard") }
                     NavigationLink { RecurringRulesView() } label: { Label("Tekrarlayan işlemler", systemImage: "repeat") }

@@ -56,6 +56,7 @@ enum AppTab: Hashable {
 
 /// Özet | İşlemler | ➕ | Enflasyonum | Ayarlar
 struct RootView: View {
+    @Environment(DataStore.self) private var store
     @State private var tab: AppTab = RootView.initialTab
     @State private var showAdd = false
 
@@ -95,6 +96,12 @@ struct RootView: View {
                 .tabItem { Label("Ayarlar", systemImage: "gearshape") }
         }
         .sheet(isPresented: $showAdd) { AddTransactionView() }
+        .alert("Bütçe uyarısı", isPresented: Binding(get: { store.budgetAlert != nil },
+                                                    set: { if !$0 { store.budgetAlert = nil } })) {
+            Button("Tamam", role: .cancel) {}
+        } message: {
+            Text(store.budgetAlert ?? "")
+        }
     }
 }
 
