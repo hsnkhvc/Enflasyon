@@ -216,6 +216,23 @@ struct Ledger: Codable, Sendable {
         return repaired
     }
 
+    /// Uygulamayla gelen yedek TÜFE verisini ekler: eksik aylar eklenir, kayıtlı aylarda boş olan
+    /// alanlar (ör. sonradan eklenen gıda TÜFE'si) doldurulur. Dolu değerlere dokunulmaz.
+    mutating func mergeBundledCPI(_ bundled: [CPIReference]) {
+        var byMonth = Dictionary(cpi.map { ($0.month, $0) }, uniquingKeysWith: { a, _ in a })
+        for ref in bundled {
+            if var existing = byMonth[ref.month] {
+                existing.annualFood = existing.annualFood ?? ref.annualFood
+                existing.monthlyFood = existing.monthlyFood ?? ref.monthlyFood
+                existing.monthlyGeneral = existing.monthlyGeneral ?? ref.monthlyGeneral
+                byMonth[ref.month] = existing
+            } else {
+                byMonth[ref.month] = ref
+            }
+        }
+        cpi = byMonth.values.sorted { $0.month < $1.month }
+    }
+
     mutating func mergeCPI(_ refs: [CPIReference], at date: Date = Date()) {
         var byMonth = Dictionary(cpi.map { ($0.month, $0) }, uniquingKeysWith: { _, b in b })
         for r in refs { byMonth[r.month] = r }

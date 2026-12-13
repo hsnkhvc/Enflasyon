@@ -193,9 +193,7 @@ final class DataStore {
         do {
             ledger = try Ledger.decode(data)
             // Uygulamayla gelen TÜFE verisini eksik aylar için ekle.
-            let known = Set(ledger.cpi.map(\.month))
-            ledger.cpi += CPIDefaults.bundled.filter { !known.contains($0.month) }
-            ledger.cpi.sort { $0.month < $1.month }
+            ledger.mergeBundledCPI(CPIDefaults.bundled)
             // Eski sürümün bozduğu ürün adlarını düzelt, aynı fişte ikiye bölünmüş ürünleri birleştir.
             ledger.repairProductNames()
             ledger.mergeDuplicateProducts()

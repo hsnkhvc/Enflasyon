@@ -1,8 +1,13 @@
 import Foundation
 
 enum CPIDefaults {
-    /// GitHub Pages'te yayınlanan TÜFE dosyası (repo'daki docs/cpi.json).
-    static let remoteURL = URL(string: "https://hsnkhvc.github.io/Enflasyon/cpi.json")!
+    /// TÜFE dosyası (repo'daki docs/cpi.json). Depo herkese açıkken ham dosya adresi Pages kurulumu
+    /// gerektirmez; Pages açıksa ikinci adres yedek olur.
+    static let remoteURLs = [
+        URL(string: "https://raw.githubusercontent.com/hsnkhvc/Enflasyon/main/docs/cpi.json")!,
+        URL(string: "https://hsnkhvc.github.io/Enflasyon/cpi.json")!,
+    ]
+    static var remoteURL: URL { remoteURLs[0] }
 
     /// Uygulamayla gelen yedek veri. Güncel değerler uzaktaki JSON'dan alınır.
     /// Kaynak: TCMB Tüketici Fiyatları tablosu (TÜİK). scripts/update_cpi.py --swift ile güncellenir.
