@@ -1,9 +1,22 @@
 name: CI
 
+# Tasarruf kuralları (özel depoda macOS dakikası 10 kat sayılır):
+# - Burada yalnızca Linux'ta çekirdek testleri çalışır. iOS derlemesi ayrıca yapılmaz;
+#   TestFlight iş akışı uygulamayı zaten derler (derleme denetimi için onun dry_run seçeneği).
+# - push yalnızca main için; PR dalları pull_request ile bir kez test edilir.
+# - Yalnızca belge değişen commit'lerde test çalışmaz.
+# - Aynı dalda yeni commit gelince eski çalıştırma iptal edilir.
 on:
   push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   core-tests:
@@ -13,38 +26,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-
-  ios-build:
-    name: iOS derlemesi (macOS)
-    # macOS dakikaları özel depoda 10 kat sayılır: yalnızca PR'larda ve elle başlatıldığında çalışır.
-    if: github.event_name != 'push'
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - name: En yeni Xcode'u seç (App Store için Xcode 26+ gerekli)
-        run: |
-          ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
-          echo "Seçilen: $XCODE"
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
-          MAJOR=$(xcodebuild -version | awk '/^Xcode/{split($2,a,"."); print a[1]}')
-          if [ "$MAJOR" -lt 26 ]; then
-            echo "::error::Bu sunucuda Xcode 26+ yok (en yeni: $XCODE). App Store yüklemesi Xcode 26 SDK ister."
-            exit 1
-          fi
-      - name: Uygulamayı simülatör için derle
-        working-directory: KisiselEnflasyon.swiftpm
-        run: |
-          set +e
-          SCHEME=$(xcodebuild -list -json | python3 -c 'import json,sys; d=json.load(sys.stdin); w=d.get("workspace") or d.get("project"); print(w["schemes"][0])')
-          echo "Scheme: $SCHEME"
-          xcodebuild build \
-            -scheme "$SCHEME" \
-            -destination 'generic/platform=iOS Simulator' \
-            -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO > build.log 2>&1
-          status=$?
-          grep -E "error:|warning: .*(deprecated|unused)" build.log | sort -u | head -80
-          tail -n 25 build.log
-          exit $status

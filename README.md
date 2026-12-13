@@ -121,7 +121,7 @@ App Store Connect'te bir abonelik grubu içinde şu ürünleri oluştur (`Source
 swift test          # çekirdek testleri (Linux veya macOS)
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) her push'ta çekirdek testlerini Linux'ta çalıştırır ve uygulamayı macOS'ta iOS simülatörü için derler (Mac'in yoksa "B planı" derleme kontrolü).
+GitHub Actions (`.github/workflows/ci.yml`) `main`'e push'ta ve PR'larda çekirdek testlerini Linux'ta çalıştırır (yalnızca belge değişikliklerinde çalışmaz). macOS dakikaları özel depoda 10 kat sayıldığı için ayrı bir iOS derleme işi yoktur; uygulamayı TestFlight iş akışı derler (yalnızca derlemeyi denemek için `dry_run`). Kurallar: `CLAUDE.md`.
 
 ## Sonraki sürümler için notlar
 
