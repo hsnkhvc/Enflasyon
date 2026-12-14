@@ -6,9 +6,19 @@ struct HomeView: View {
     @Environment(PremiumStore.self) private var premium
     @State private var flow: ScanFlowView.Mode?
     @State private var showShare = false
+    /// Başka bir NavigationStack'in içinde açılıyorsa kendi yığınını oluşturmaz.
+    var embedded = false
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            content
+        } else {
+            NavigationStack { content }
+        }
+    }
+
+    private var content: some View {
+        Group {
             ScrollView {
                 VStack(spacing: 16) {
                     if let warning = store.dataWarning {

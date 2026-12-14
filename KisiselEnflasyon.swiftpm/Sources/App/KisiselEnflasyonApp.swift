@@ -51,10 +51,10 @@ struct KisiselEnflasyonApp: App {
 }
 
 enum AppTab: Hashable {
-    case summary, transactions, add, inflation, settings
+    case home, transactions, add, report, settings
 }
 
-/// Özet | İşlemler | ➕ | Enflasyonum | Ayarlar
+/// Ana sayfa (modüller) | İşlemler | ➕ | Genel rapor | Ayarlar
 struct RootView: View {
     @Environment(DataStore.self) private var store
     @State private var tab: AppTab = RootView.initialTab
@@ -64,13 +64,13 @@ struct RootView: View {
     private static var initialTab: AppTab {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "tab") {
-        case "inflation": return .inflation
+        case "inflation", "report": return .report
         case "transactions": return .transactions
         case "settings": return .settings
-        default: return .summary
+        default: return .home
         }
         #else
-        return .summary
+        return .home
         #endif
     }
 
@@ -79,18 +79,18 @@ struct RootView: View {
             // Ortadaki + bir sekme değil: işlem ekleme sayfasını açar.
             if newValue == .add { showAdd = true } else { tab = newValue }
         })) {
-            SummaryView(openInflation: { tab = .inflation }, onAdd: { showAdd = true })
-                .tag(AppTab.summary)
-                .tabItem { Label("Özet", systemImage: "chart.pie") }
+            ModulesView()
+                .tag(AppTab.home)
+                .tabItem { Label("Ana sayfa", systemImage: "square.grid.2x2.fill") }
             TransactionListView()
                 .tag(AppTab.transactions)
                 .tabItem { Label("İşlemler", systemImage: "list.bullet") }
             Color.clear
                 .tag(AppTab.add)
                 .tabItem { Label("Ekle", systemImage: "plus.circle.fill") }
-            HomeView()
-                .tag(AppTab.inflation)
-                .tabItem { Label("Enflasyonum", systemImage: "chart.line.uptrend.xyaxis") }
+            SummaryView(onAdd: { showAdd = true })
+                .tag(AppTab.report)
+                .tabItem { Label("Genel rapor", systemImage: "chart.pie.fill") }
             SettingsView()
                 .tag(AppTab.settings)
                 .tabItem { Label("Ayarlar", systemImage: "gearshape") }

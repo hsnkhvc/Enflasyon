@@ -26,17 +26,19 @@ Market fişlerini okuyup kullanıcının kendi sepetinin enflasyonunu hesaplayan
 
 ## Sekmeler
 
-`Özet | İşlemler | ➕ | Enflasyonum | Ayarlar`
+`Ana sayfa | İşlemler | ➕ | Genel rapor | Ayarlar`
 
-- **Özet**: ay seçici, gelir/gider/kalan, kategori halka grafiği, yaklaşan kart ödemeleri ve taksitler, Enflasyonum kartı, son işlemler
+- **Ana sayfa** (modül merkezi): bu ayın gelir/gider/kalan özeti, Enflasyonum kartı ve modüller. Her modül kendi ekranını açar: *Alışveriş ve enflasyon* (Fiş tara, Fişler, Ürünler ve fiyatlar, Raporlar), *Para yönetimi* (Bütçe limitleri, Kartlar, Tekrarlayan işlemler, Kategoriler), *Araçlar* (Birikimler, Alışveriş listesi, Kira artışı, Abonelikler, Birim fiyat, Yıl özeti, Maaşın alım gücü), *Veri* (Dışa aktar ve yedekle)
 - **İşlemler**: günlere göre gruplu liste, günlük toplam, arama, filtre (tür, kategori, kart, tarih), kaydırarak sil/düzenle
 - **➕**: gelir/gider ekleme (tutar + kategori + Kaydet), taksit (2–36), tekrarlayan işlem; fiş tarama kısayolu
-- **Enflasyonum**: fiş/ürün tabanlı kişisel enflasyon, bütçe ağırlıklı enflasyon, kategori harcama değişimi; Fişler, Ürünler, Raporlar buradan açılır
-- **Ayarlar**: kategoriler, kartlar, tekrarlayan işlemler, Face ID kilidi, bildirimler
+- **Genel rapor**: ay seçici, gelir/gider/kalan, kategori halka grafiği, bütçe durumu, yaklaşan kart ödemeleri, Enflasyonum özeti (kişisel ve resmî oran), son işlemler, ayrıntılı raporlar
+- **Ayarlar**: Premium, Face ID kilidi, bildirimler, TÜFE verisi, veri ve yedek, tanıtım
+
+Enflasyonum ekranı (fiş/ürün tabanlı kişisel enflasyon, bütçe ağırlıklı enflasyon, kategori harcama değişimi) Ana sayfa ve Genel rapor'daki karttan açılır.
 
 Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 
-**Araçlar** (Özet ekranında):
+**Araçlar** (Ana sayfa → Araçlar):
 - **Birikimler**: altın (gram, 22 ayar, çeyrek, yarım, tam, cumhuriyet), döviz ve diğer varlıklar; alış fiyatına göre kâr/zarar, alıştan bu yana TÜFE'ye göre reel getiri. Kurlar TCMB `today.xml`, altın `api.gold-api.com` ons fiyatı × dolar kuru (has altın değeri); fiyat elle de girilebilir.
 - **Kira artışı**: 12 aylık TÜFE ortalamalarına göre değişim (TBK 344), aylık oranlardan endeksle hesaplanır.
 - **Abonelikler**: etkin tekrarlayan giderlerin aylık/yıllık toplamı ve tutar artışları.

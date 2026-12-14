@@ -1,11 +1,12 @@
 import Charts
 import SwiftUI
 
-/// Özet sekmesi: aylık gelir/gider, kategori dağılımı, yaklaşan ödemeler.
+/// Genel rapor sekmesi: aylık gelir/gider, kategori dağılımı, bütçe, yaklaşan ödemeler, enflasyon özeti.
 struct SummaryView: View {
     @Environment(DataStore.self) private var store
-    var openInflation: () -> Void
     var onAdd: () -> Void
+
+    private enum Route: Hashable { case inflation, reports }
     @State private var month = MonthKey(Date())
     @State private var path = NavigationPath()
     @State private var editing: MoneyTransaction?
@@ -26,14 +27,29 @@ struct SummaryView: View {
                     }
                     BudgetCard(month: month)
                     DuePaymentsCard(month: month)
-                    InflationMiniCard(action: openInflation)
-                    ToolsCard()
+                    InflationMiniCard { path.append(Route.inflation) }
                     recentCard
+                    NavigationLink(value: Route.reports) {
+                        Card {
+                            HStack {
+                                Label("Ayrıntılı raporlar", systemImage: "chart.bar.doc.horizontal")
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding()
             }
-            .navigationTitle("Özet")
+            .navigationTitle("Genel rapor")
             .navigationDestination(for: CategoryMonthRoute.self) { CategoryTransactionsView(route: $0) }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .inflation: HomeView(embedded: true)
+                case .reports: ReportsView()
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { CardsView() } label: { Image(systemName: "creditcard") }
