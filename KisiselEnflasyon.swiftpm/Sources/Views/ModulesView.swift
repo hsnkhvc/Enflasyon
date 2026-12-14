@@ -16,41 +16,15 @@ struct ModulesView: View {
                     InsightStrip(insights: insights)
                     bigRow
                     pairRow(
-                        ModuleCard(title: "Bütçe limitleri", subtitle: budgetSubtitle, symbol: "target",
-                                   colors: [.red, .orange], height: 110) { BudgetsView() },
-                        ModuleCard(title: "Kartlar", subtitle: "Son ödeme, taksit", symbol: "creditcard.fill",
-                                   colors: [.purple, .indigo], height: 110) { CardsView() })
+                        QuietCard(title: "Bütçe limitleri", subtitle: budgetSubtitle, symbol: "target", color: .red) { BudgetsView() },
+                        QuietCard(title: "Kartlar", subtitle: "Son ödeme, taksit", symbol: "creditcard.fill", color: .purple) { CardsView() })
                     pairRow(
-                        ModuleCard(title: "Birikimler", subtitle: savingsSubtitle, symbol: "circle.hexagongrid.fill",
-                                   colors: [.yellow, .orange], height: 110) { SavingsView() },
-                        ModuleCard(title: "Alışveriş listesi", subtitle: shoppingSubtitle, symbol: "checklist",
-                                   colors: [.green, .mint], height: 110) { ShoppingListView() })
-                    tripleRow(
-                        ModuleCard(title: "Kira artışı", subtitle: "Yasal sınır", symbol: "house.fill",
-                                   colors: [.purple, .pink], height: 92, compact: true) { RentCalculatorView() },
-                        ModuleCard(title: "Maaş alım gücü", subtitle: "Enflasyona karşı", symbol: "banknote.fill",
-                                   colors: [.teal, .green], height: 92, compact: true) { PurchasingPowerView() },
-                        ModuleCard(title: "Yıl özeti", subtitle: "Paylaşılabilir", symbol: "sparkles",
-                                   colors: [.pink, .orange], height: 92, compact: true) { YearReviewView() })
-                    tripleRow(
-                        ModuleCard(title: "Abonelikler", subtitle: subscriptionsSubtitle, symbol: "repeat",
-                                   colors: [.blue, .cyan], height: 92, compact: true) { SubscriptionsView() },
-                        ModuleCard(title: "Birim fiyat", subtitle: "Hangisi ucuz?", symbol: "scalemass.fill",
-                                   colors: [.orange, .red], height: 92, compact: true) { UnitPriceCalculatorView() },
-                        ModuleCard(title: "Tekrarlayan", subtitle: "Maaş, fatura", symbol: "arrow.triangle.2.circlepath",
-                                   colors: [.indigo, .blue], height: 92, compact: true) { RecurringRulesView() })
-                    tripleRow(
-                        ModuleCard(title: "Fişler", subtitle: "\(store.receipts.count) fiş", symbol: "doc.text.fill",
-                                   colors: [.blue, .indigo], height: 92, compact: true) { ReceiptsView() },
-                        ModuleCard(title: "Ürünler", subtitle: "\(store.products.count) ürün", symbol: "cart.fill",
-                                   colors: [.green, .teal], height: 92, compact: true) { ProductsView() },
-                        ModuleCard(title: "Raporlar", subtitle: "Aylık oranlar", symbol: "chart.bar.doc.horizontal.fill",
-                                   colors: [.orange, .pink], height: 92, compact: true) { ReportsView() })
-                    pairRow(
-                        ModuleCard(title: "Kategoriler", subtitle: "Düzenle", symbol: "tag.fill",
-                                   colors: [.pink, .purple], height: 80, compact: true) { CategoriesView() },
-                        ModuleCard(title: "Dışa aktar ve yedekle", subtitle: "CSV, yedek", symbol: "square.and.arrow.up.fill",
-                                   colors: [.gray, .blue], height: 80, compact: true) { DataExportView() })
+                        QuietCard(title: "Birikimler", subtitle: savingsSubtitle, symbol: "circle.hexagongrid.fill", color: .yellow) { SavingsView() },
+                        QuietCard(title: "Alışveriş listesi", subtitle: shoppingSubtitle, symbol: "checklist", color: .green) { ShoppingListView() })
+                    QuietRow(title: "Araçlar", subtitle: "Kira artışı, maaş alım gücü, yıl özeti, abonelikler, birim fiyat",
+                             symbol: "wrench.and.screwdriver.fill", color: .teal) { ToolsListView() }
+                    QuietRow(title: "Kayıtlar ve veri", subtitle: "Fişler, ürünler, raporlar, kategoriler, tekrarlayan işlemler, yedek",
+                             symbol: "tray.full.fill", color: .blue) { RecordsListView() }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
@@ -82,10 +56,6 @@ struct ModulesView: View {
 
     private func pairRow<A: View, B: View>(_ a: A, _ b: B) -> some View {
         HStack(spacing: 12) { a; b }
-    }
-
-    private func tripleRow<A: View, B: View, C: View>(_ a: A, _ b: B, _ c: C) -> some View {
-        HStack(spacing: 12) { a; b; c }
     }
 
     private var monthBanner: some View {
@@ -268,5 +238,124 @@ struct ModuleCard<D: View>: View {
                            height: height, compact: compact)
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Sakin kartlar
+
+/// Düz zemin, renkli simge rozeti: renk cümbüşü yerine sade görünüm.
+struct QuietCard<D: View>: View {
+    var title: String
+    var subtitle: String
+    var symbol: String
+    var color: Color
+    @ViewBuilder var destination: D
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct QuietRow<D: View>: View {
+    var title: String
+    var subtitle: String
+    var symbol: String
+    var color: Color
+    @ViewBuilder var destination: D
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Alt listeler
+
+struct ToolsListView: View {
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        List {
+            NavigationLink { RentCalculatorView() } label: { row("Kira artışı", "Yasal üst sınır", "house.fill", .purple) }
+            NavigationLink { PurchasingPowerView() } label: { row("Maaşın alım gücü", "Enflasyona karşı", "banknote.fill", .teal) }
+            NavigationLink { YearReviewView() } label: { row("Yıl özeti", "Paylaşılabilir kart", "sparkles", .pink) }
+            NavigationLink { SubscriptionsView() } label: { row("Abonelikler", "Düzenli ödemeler", "repeat", .blue) }
+            NavigationLink { UnitPriceCalculatorView() } label: { row("Birim fiyat", "Hangisi ucuz?", "scalemass.fill", .orange) }
+        }
+        .navigationTitle("Araçlar")
+    }
+}
+
+struct RecordsListView: View {
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        List {
+            Section("Alışveriş") {
+                NavigationLink { ReceiptsView() } label: { row("Fişler", "\(store.receipts.count) fiş", "doc.text.fill", .blue) }
+                NavigationLink { ProductsView() } label: { row("Ürünler ve fiyatlar", "\(store.products.count) ürün", "cart.fill", .green) }
+                NavigationLink { ReportsView() } label: { row("Raporlar", "Aylık oranlar", "chart.bar.doc.horizontal.fill", .orange) }
+            }
+            Section("Düzen") {
+                NavigationLink { CategoriesView() } label: { row("Kategoriler", "Düzenle", "tag.fill", .pink) }
+                NavigationLink { RecurringRulesView() } label: { row("Tekrarlayan işlemler", "Maaş, fatura", "arrow.triangle.2.circlepath", .indigo) }
+            }
+            Section("Veri") {
+                NavigationLink { DataExportView() } label: { row("Dışa aktar ve yedekle", "CSV, yedek", "square.and.arrow.up.fill", .gray) }
+            }
+        }
+        .navigationTitle("Kayıtlar ve veri")
+    }
+}
+
+private func row(_ title: String, _ subtitle: String, _ symbol: String, _ color: Color) -> some View {
+    HStack(spacing: 12) {
+        Image(systemName: symbol)
+            .foregroundStyle(.white)
+            .frame(width: 32, height: 32)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
