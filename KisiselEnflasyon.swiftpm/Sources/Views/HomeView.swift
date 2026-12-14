@@ -462,9 +462,17 @@ struct CollectingDataCard: View {
                     .buttonStyle(.plain)
                 }
                 if tracked.count > 8 {
-                    Text("ve \(tracked.count - 8) ürün daha (Ürünler ve fiyatlar).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    NavigationLink { ProductsView() } label: {
+                        HStack {
+                            Text("Tüm ürünleri göster (\(tracked.count - 8) ürün daha)")
+                                .font(.subheadline)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        }
+                        .foregroundStyle(Theme.personal)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             if let latest = store.cpiSeries.latest {
