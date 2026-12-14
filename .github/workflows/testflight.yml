@@ -223,6 +223,12 @@ jobs:
             echo "::error::Yapı numarası beklenen $BUILD değil: $B"
             exit 1
           fi
+          # Siri/Kısayollar eylemleri için App Intents üst verisi pakette var mı? (bilgi amaçlı)
+          if [ -d "$APP/Metadata.appintents" ]; then
+            echo "App Intents üst verisi: var"
+          else
+            echo "::warning::App Intents üst verisi (Metadata.appintents) pakette yok; Kısayollar eylemleri görünmeyebilir."
+          fi
 
       - name: İmzayı doğrula
         if: env.DRY_RUN != 'true'
