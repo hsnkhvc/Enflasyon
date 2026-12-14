@@ -59,12 +59,25 @@ struct SubscriptionItem: Identifiable, Sendable {
     /// İlk ve son üretilen ödeme arasındaki değişim (fiyat artışı).
     var priceChange: Double?
     var firstAmount: Decimal?
+    /// Bugünden itibaren önümüzdeki 12 ayda ödenecek toplam (bitiş tarihi varsa ona kadar).
+    var next12Months: Decimal = 0
+    /// Bitiş tarihi varsa: bugünden sonra kalan ödeme sayısı ve toplamı.
+    var remainingCount: Int?
+    var remainingTotal: Decimal?
     var id: UUID { rule.id }
 }
 
 enum Subscriptions {
-    static func items(rules: [RecurringRule], transactions: [MoneyTransaction]) -> [SubscriptionItem] {
-        rules.filter { $0.isActive && $0.kind == .expense }.map { rule in
+    static func items(rules: [RecurringRule], transactions: [MoneyTransaction], today: Date = Date(),
+                      calendar: Calendar = .turkey) -> [SubscriptionItem] {
+        let todayStart = calendar.dayStart(today)
+        // Süresi dolmuş kurallar artık abonelik sayılmaz.
+        let live = rules.filter { rule in
+            guard rule.isActive, rule.kind == .expense else { return false }
+            if let end = rule.endDate, calendar.dayStart(end) < todayStart { return false }
+            return true
+        }
+        return live.map { rule in
             let monthly: Decimal
             switch rule.frequency {
             case .weekly: monthly = rule.amount * 52 / 12
@@ -76,8 +89,18 @@ enum Subscriptions {
             if let first = paid.first?.amount, first > 0, rule.amount != first {
                 change = Money.double(rule.amount / first) - 1
             }
-            return SubscriptionItem(rule: rule, monthly: Money.round(monthly), yearly: Money.round(monthly * 12),
-                                    priceChange: change, firstAmount: paid.first?.amount)
+            let yesterday = calendar.date(byAdding: .day, value: -1, to: todayStart) ?? todayStart
+            let horizon = calendar.date(byAdding: .year, value: 1, to: todayStart) ?? todayStart
+            let coming = RecurringService.occurrences(of: rule, after: yesterday, through: horizon, calendar: calendar)
+            var item = SubscriptionItem(rule: rule, monthly: Money.round(monthly), yearly: Money.round(monthly * 12),
+                                        priceChange: change, firstAmount: paid.first?.amount,
+                                        next12Months: rule.amount * Decimal(coming.count))
+            if let end = rule.endDate {
+                let future = RecurringService.occurrences(of: rule, after: todayStart, through: end, calendar: calendar)
+                item.remainingCount = future.count
+                item.remainingTotal = rule.amount * Decimal(future.count)
+            }
+            return item
         }
         .sorted { $0.monthly > $1.monthly }
     }

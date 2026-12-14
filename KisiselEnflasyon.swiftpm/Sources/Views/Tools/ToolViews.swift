@@ -93,6 +93,14 @@ struct SubscriptionsView: View {
     @Environment(DataStore.self) private var store
     @State private var editing: RecurringRule?
 
+    private func detail(_ item: SubscriptionItem) -> String {
+        let base = "\(item.rule.frequency.title) \(Fmt.money(item.rule.amount))"
+        if let end = item.rule.endDate, let count = item.remainingCount, let total = item.remainingTotal {
+            return "\(base) · \(Fmt.shortDate(end)) tarihine kadar \(count) ödeme, \(Fmt.money(total))"
+        }
+        return "\(base) · yılda \(Fmt.money(item.yearly))"
+    }
+
     var body: some View {
         let items = Subscriptions.items(rules: store.recurringRules, transactions: store.transactions)
         let monthly = items.reduce(Decimal(0)) { $0 + $1.monthly }
@@ -100,7 +108,11 @@ struct SubscriptionsView: View {
             if !items.isEmpty {
                 Section {
                     LabeledContent("Aylık toplam", value: Fmt.money(monthly))
-                    LabeledContent("Yıllık toplam", value: Fmt.money(monthly * 12))
+                    LabeledContent("Önümüzdeki 12 ay", value: Fmt.money(items.reduce(Decimal(0)) { $0 + $1.next12Months }))
+                    let endingTotal = items.compactMap(\.remainingTotal).reduce(Decimal(0), +)
+                    if items.contains(where: { $0.remainingTotal != nil }) {
+                        LabeledContent("Bitiş tarihlerine kadar kalan", value: Fmt.money(endingTotal))
+                    }
                     let increased = items.filter { ($0.priceChange ?? 0) > 0 }
                     if !increased.isEmpty {
                         Label("\(increased.count) ödemenin tutarı ilk ödemeye göre arttı.", systemImage: "arrow.up.right")
@@ -116,7 +128,7 @@ struct SubscriptionsView: View {
                             CategoryBadge(category: store.category(item.rule.categoryID), size: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.rule.title)
-                                Text("\(item.rule.frequency.title) \(Fmt.money(item.rule.amount)) · yılda \(Fmt.money(item.yearly))")
+                                Text(detail(item))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -135,7 +147,7 @@ struct SubscriptionsView: View {
                 }
                 NavigationLink { RecurringRulesView() } label: { Label("Tekrarlayan işlemleri yönet", systemImage: "repeat") }
             } footer: {
-                Text("Etkin tekrarlayan giderlerin (kira, faturalar, Netflix, telefon...) aylık karşılığı. Bir aboneliğin tutarını güncellediğinde ilk ödemeye göre artışı gösterilir.")
+                Text("Etkin tekrarlayan giderlerin (kira, faturalar, Netflix, telefon...) aylık karşılığı. Bitiş tarihi olanlarda o tarihe kadar kalan ödemeler hesaplanır; süresi dolanlar listeden çıkar. Bir aboneliğin tutarını güncellediğinde ilk ödemeye göre artışı gösterilir.")
             }
         }
         .navigationTitle("Abonelikler")

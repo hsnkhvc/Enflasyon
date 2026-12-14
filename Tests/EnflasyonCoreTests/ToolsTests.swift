@@ -163,3 +163,32 @@ final class SavingsTests: XCTestCase {
         XCTAssertTrue(try decoder.decode(Ledger.self, from: Data(v2.utf8)).holdings.isEmpty)
     }
 }
+
+final class SubscriptionEndDateTests: XCTestCase {
+    func testRemainingUntilEndDate() {
+        // Telefon: 1.500 TL, ayın 14'ü, 14 Aralık 2026 - 6 Şubat 2027.
+        let rule = RecurringRule(title: "Telefon", kind: .expense, amount: 1500, frequency: .monthly, dayOfMonth: 14,
+                                 startDate: day(2026, 12, 14), endDate: day(2027, 2, 6))
+        let items = Subscriptions.items(rules: [rule], transactions: [], today: day(2026, 12, 14))
+        XCTAssertEqual(items.count, 1)
+        // 14 Ara bugün (geçmiş sayılır), 14 Oca kalan; 14 Şub bitişten sonra.
+        XCTAssertEqual(items[0].remainingCount, 1)
+        XCTAssertEqual(items[0].remainingTotal, 1500)
+        // Önümüzdeki 12 ay: 14 Ara + 14 Oca.
+        XCTAssertEqual(items[0].next12Months, 3000)
+    }
+
+    func testEndedRuleIsNotASubscription() {
+        let rule = RecurringRule(title: "Eski", kind: .expense, amount: 100, frequency: .monthly, dayOfMonth: 1,
+                                 startDate: day(2026, 1, 1), endDate: day(2026, 6, 1))
+        XCTAssertTrue(Subscriptions.items(rules: [rule], transactions: [], today: day(2026, 12, 14)).isEmpty)
+    }
+
+    func testOpenEndedRuleCountsTwelveMonths() {
+        let rule = RecurringRule(title: "Netflix", kind: .expense, amount: 200, frequency: .monthly, dayOfMonth: 5,
+                                 startDate: day(2026, 1, 1))
+        let item = Subscriptions.items(rules: [rule], transactions: [], today: day(2026, 12, 14))[0]
+        XCTAssertNil(item.remainingCount)
+        XCTAssertEqual(item.next12Months, 2400)
+    }
+}
