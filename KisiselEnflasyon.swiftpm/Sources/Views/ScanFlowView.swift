@@ -337,6 +337,11 @@ struct LineRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                if line.priceMismatch {
+                    Label("Miktar × fiyat tutarla uyuşmuyor; fişe bak", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                }
                 if !line.rawText.isEmpty, line.rawText != line.displayName {
                     Text(line.rawText).font(.caption2.monospaced()).foregroundStyle(.tertiary)
                 }
@@ -456,7 +461,7 @@ struct LineEditView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Tamam") {
                         if line.productID == nil { line.matchKind = .new }
-                        onSave(line)
+                        var saved = line; saved.priceMismatch = false; onSave(saved)
                         dismiss()
                     }
                     .disabled(line.displayName.isEmpty)

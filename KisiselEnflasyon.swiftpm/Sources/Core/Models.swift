@@ -66,9 +66,13 @@ struct TrackedProduct: Codable, Identifiable, Hashable, Sendable {
     var isWeighed: Bool
     var barcode: String?
     var createdAt: Date
+    /// Hedef birim fiyat: yeni bir fişte bu fiyata ya da altına inerse haber verilir.
+    var targetUnitPrice: Double?
 
     init(id: UUID = UUID(), name: String, category: ProductCategory, unit: UnitKind,
-         packageSize: Double, isWeighed: Bool = false, barcode: String? = nil, createdAt: Date = Date()) {
+         packageSize: Double, isWeighed: Bool = false, barcode: String? = nil, createdAt: Date = Date(),
+         targetUnitPrice: Double? = nil) {
+        self.targetUnitPrice = targetUnitPrice
         self.id = id
         self.name = name
         self.category = category

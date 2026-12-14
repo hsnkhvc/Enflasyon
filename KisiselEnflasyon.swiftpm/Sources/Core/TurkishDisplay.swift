@@ -37,6 +37,14 @@ enum TurkishDisplay {
         map["SIVI"] = "sıvı"
         map["KIRMIZI"] = "kırmızı"
         map["ISPANAK"] = "ıspanak"
+        // Fiş yazıcısı adı keser ("CENGELKO", "KAYMAKS"); sık geçenleri tamamla.
+        map["CENGELKO"] = "çengelköy"
+        map["KAYMAKS"] = "kaymaklı"
+        for word in ["lüks", "dereotu", "maydanoz", "roka", "göbek", "domates", "kivi", "mezgit", "poşeti",
+                     "pişirme", "paket", "avokado", "marul", "havuç", "elma", "armut", "muz", "karpuz",
+                     "kavun", "biber", "patates", "sarımsak", "turp", "enginar", "brokoli", "karnabahar"] {
+            map[TextNormalizer.fold(word)] = word
+        }
         return map
     }()
 

@@ -87,6 +87,11 @@ final class DataStore {
         }
         let receipt = ledger.commit(draft, imageFileName: fileName)
         changed()
+        let hits = PriceTargetDetector.hits(in: receipt, ledger: ledger)
+        if !hits.isEmpty {
+            let lines = hits.map { "• \($0.name): \(Fmt.unitPrice($0.unitPrice, unit: $0.unit)) (hedefin \(Fmt.unitPrice($0.target, unit: $0.unit)))" }
+            post(Notice(title: "Hedef fiyata ulaştı", message: lines.joined(separator: "\n")))
+        }
         let rises = PriceRiseDetector.rises(in: receipt, ledger: ledger)
         if !rises.isEmpty {
             let lines = rises.map { "• \($0.name): \(Fmt.signedPercent($0.change, digits: 0)) (\(Fmt.unitPrice($0.previousUnitPrice, unit: $0.unit)) → \(Fmt.unitPrice($0.newUnitPrice, unit: $0.unit)))" }

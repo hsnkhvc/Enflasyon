@@ -101,6 +101,14 @@ struct ProductDetailView: View {
     @State private var showEdit = false
     @State private var showMerge = false
     @State private var confirmDelete = false
+    @State private var showTarget = false
+    @State private var targetText = ""
+
+    private func setTarget(_ value: Double?, for product: TrackedProduct) {
+        var p = product
+        p.targetUnitPrice = value
+        store.update(p)
+    }
 
     var body: some View {
         if let product = store.product(productID) {
@@ -192,6 +200,26 @@ struct ProductDetailView: View {
             }
 
             Section {
+                HStack {
+                    Text("Hedef birim fiyat")
+                    Spacer()
+                    Text(product.targetUnitPrice.map { Fmt.unitPrice($0, unit: product.unit) } ?? "Yok")
+                        .foregroundStyle(.secondary)
+                }
+                Button(product.targetUnitPrice == nil ? "Hedef fiyat belirle" : "Hedefi değiştir") {
+                    targetText = product.targetUnitPrice.map { Fmt.editable(Money.round(Decimal($0))) } ?? ""
+                    showTarget = true
+                }
+                if product.targetUnitPrice != nil {
+                    Button("Hedefi kaldır", role: .destructive) { setTarget(nil, for: product) }
+                }
+            } header: {
+                Text("Fiyat hedefi")
+            } footer: {
+                Text("Bu ürünü bir fişte hedef fiyata ya da altına aldığında uygulama haber verir. Uygulama marketlerin güncel fiyatını bilmez; yalnızca senin eklediğin fişlere bakar.")
+            }
+
+            Section {
                 MarketFiyatiLink(productName: product.name)
             } header: {
                 Text("Diğer marketler")
@@ -211,6 +239,15 @@ struct ProductDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Düzenle") { showEdit = true }
+            }
+        }
+        .alert("Hedef birim fiyat (TL/\(product.unit.label))", isPresented: $showTarget) {
+            TextField("Örn. 45,00", text: $targetText).keyboardType(.decimalPad)
+            Button("Vazgeç", role: .cancel) {}
+            Button("Kaydet") {
+                if let value = Money.parse(targetText), value > 0 {
+                    setTarget(Money.double(value), for: product)
+                }
             }
         }
         .sheet(isPresented: $showEdit) { ProductEditView(product: product) }

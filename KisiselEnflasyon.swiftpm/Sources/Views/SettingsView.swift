@@ -5,6 +5,8 @@ struct SettingsView: View {
     @Environment(PremiumStore.self) private var premium
     @Environment(AppLock.self) private var lock
     @AppStorage("weeklyReminder") private var weeklyReminder = false
+    @AppStorage("monthlyReminder") private var monthlyReminder = false
+    @State private var showIntro = false
     @AppStorage(CardReminderService.enabledKey) private var cardReminders = false
     @State private var showPaywall = false
     @State private var confirmDeleteAll = false
@@ -81,10 +83,24 @@ struct SettingsView: View {
                                 }
                             }
                         }
+                    Toggle("Aylık özet hatırlatması", isOn: $monthlyReminder)
+                        .onChange(of: monthlyReminder) { _, on in
+                            Task {
+                                if on {
+                                    let ok = await ReminderService.scheduleMonthly()
+                                    if !ok {
+                                        monthlyReminder = false
+                                        reminderError = true
+                                    }
+                                } else {
+                                    ReminderService.cancelMonthly()
+                                }
+                            }
+                        }
                 } header: {
                     Text("Bildirimler")
                 } footer: {
-                    Text(reminderError ? "Bildirim izni verilmedi. Ayarlar uygulamasından açabilirsin." : "Kart hatırlatması, son ödeme gününden kartta seçtiğin gün kadar önce 10:00'da gelir. Fiş hatırlatması her pazar 18:00'de.")
+                    Text(reminderError ? "Bildirim izni verilmedi. Ayarlar uygulamasından açabilirsin." : "Kart hatırlatması, son ödeme gününden kartta seçtiğin gün kadar önce 10:00'da gelir. Fiş hatırlatması her pazar 18:00'de, aylık özet her ayın 1'inde 10:00'da.")
                 }
 
                 Section {
@@ -123,11 +139,13 @@ struct SettingsView: View {
                 Section("Hakkında") {
                     NavigationLink("Hesaplama yöntemi") { MethodologyView() }
                     NavigationLink("Gizlilik") { PrivacyView() }
+                    Button("Tanıtımı yeniden göster") { showIntro = true }
                     LabeledContent("Sürüm", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                 }
             }
             .navigationTitle("Ayarlar")
             .sheet(isPresented: $showPaywall) { PaywallView() }
+            .sheet(isPresented: $showIntro) { OnboardingView { showIntro = false } }
             .alert("Emin misin?", isPresented: $confirmDeleteAll) {
                 Button("Vazgeç", role: .cancel) {}
                 Button("Hepsini sil", role: .destructive) {

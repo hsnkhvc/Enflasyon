@@ -34,4 +34,32 @@ enum ReminderService {
     static func cancel() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
     }
+
+    static let monthlyIdentifier = "aylik-ozet-hatirlatma"
+
+    /// Her ayın 1'i 10:00: geçen ayın özetini görmeye davet eder. İçerik sabittir; rakamlar uygulamada gösterilir.
+    static func scheduleMonthly(day: Int = 1, hour: Int = 10) async -> Bool {
+        guard await requestAuthorization() else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = "Geçen ayın özeti hazır"
+        content.body = "Harcamalarını, bütçe durumunu ve kişisel enflasyonunu görmek için dokun."
+        content.sound = .default
+        var date = DateComponents()
+        date.day = day
+        date.hour = hour
+        let trigger = UNCalendarNotificationTrigger(dateMatching: date, repeats: true)
+        let request = UNNotificationRequest(identifier: monthlyIdentifier, content: content, trigger: trigger)
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [monthlyIdentifier])
+        do {
+            try await center.add(request)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    static func cancelMonthly() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [monthlyIdentifier])
+    }
 }

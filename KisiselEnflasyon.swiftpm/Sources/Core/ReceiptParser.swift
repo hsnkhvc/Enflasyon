@@ -38,6 +38,8 @@ struct ParsedItem: Equatable, Sendable {
     var unitPrice: Double?
     var totalPrice: Double
     var isWeighed: Bool
+    /// Miktar × birim fiyat, satır tutarıyla uyuşmuyor: fişte bir sayı yanlış okunmuş olabilir.
+    var priceMismatch: Bool = false
 }
 
 struct ParsedReceipt: Equatable, Sendable {
@@ -79,7 +81,7 @@ enum ReceiptParser {
     private static let amountRegex = try! NSRegularExpression(
         pattern: #"([\*\-]?)\s*(\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}|\d+[.,]\d{2})\s*$"#)
     private static let quantityRegex = try! NSRegularExpression(
-        pattern: #"^\s*(\d+(?:[.,]\d{1,3})?)\s*(KG|ADET|AD|ADT|LT|L)?\.?\s*[X\*]\s*(\d+(?:[.,]\d{1,2})?)"#)
+        pattern: #"^\s*(\d+(?:[.,]\d{1,3})?)\s*([A-Z]{1,4})?\.?\s*[X\*]\s*(\d+(?:[.,]\d{1,2})?)"#)
     private static let dateRegex = try! NSRegularExpression(
         pattern: #"(\d{2})[./-](\d{2})[./-](\d{4}|\d{2})"#)
     private static let timeRegex = try! NSRegularExpression(pattern: #"(\d{2}):(\d{2})"#)
@@ -137,6 +139,8 @@ enum ReceiptParser {
                 .split(separator: " ").joined(separator: " ")
                 .trimmingCharacters(in: CharacterSet(charactersIn: " .:-"))
 
+            name = strippingVatMarker(name)
+
             // İndirim satırı: bir önceki ürüne uygulanır.
             if isDiscount(name) || amount.negative {
                 if let lastIndex = items.indices.last {
@@ -162,8 +166,28 @@ enum ReceiptParser {
             itemHasQuantity.append(hasQty)
         }
 
+        for i in items.indices {
+            if let unit = items[i].unitPrice,
+               abs(items[i].quantity * unit - items[i].totalPrice) > max(0.05, items[i].totalPrice * 0.002) {
+                items[i].priceMismatch = true
+            }
+        }
         result.items = items
         return result
+    }
+
+    /// OCR bazen "%1" yerine "X1", "Z1", "7.1" okur; ad sonunda kalan KDV işaretini atar.
+    private static let vatRates: Set<Int> = [1, 8, 10, 18, 20]
+    static func strippingVatMarker(_ name: String) -> String {
+        var words = name.split(separator: " ").map(String.init)
+        guard words.count > 1, let last = words.last else { return name }
+        let digits = last.drop(while: { !$0.isNumber })
+        let prefix = last.prefix(while: { !$0.isNumber })
+        if prefix.count == 1, ["X", "Z", "7", "#", "&"].contains(String(prefix)),
+           let rate = Int(digits), vatRates.contains(rate) {
+            words.removeLast()
+        }
+        return words.joined(separator: " ")
     }
 
     /// Satırdaki kelimeler (harf/rakam dizileri). "TEL:0212" → ["TEL", "0212"], "KASIYER01" → ["KASIYER"].
@@ -200,6 +224,8 @@ enum ReceiptParser {
                           "TERMINAL", "ETTN"]
         let wordList = words(name)
         let wordSet = Set(wordList)
+        // "KASA POSETI" bir üründür; "KASA" tek başına kasa numarası satırıdır.
+        if !wordSet.isDisjoint(with: ["POSET", "POSETI", "TORBA", "CANTA"]) { return false }
         if wordList.contains(where: { w in prefixKeys.contains { w.hasPrefix($0) } }) { return true }
         return metaOnly.contains { key in
             key.contains(where: { !$0.isLetter }) ? name.contains(key) : wordSet.contains(key)
@@ -273,7 +299,7 @@ enum ReceiptParser {
         guard let qty = parseNumber(qtyText.contains(",") || qtyText.contains(".") ? qtyText : qtyText + ",0"),
               let price = parseNumber(ns.substring(with: m.range(at: 3))), qty > 0, price > 0 else { return nil }
         let unit = m.range(at: 2).location != NSNotFound ? ns.substring(with: m.range(at: 2)) : ""
-        let weighed = unit == "KG" || unit == "LT" || unit == "L" || qty != qty.rounded()
+        let weighed = unit == "KG" || unit == "LT" || unit == "L" || unit == "KO" || qty != qty.rounded()
         return (qty, price, weighed)
     }
 }
@@ -324,6 +350,7 @@ extension ReceiptParser {
                 .split(separator: " ").joined(separator: " ")
                 .trimmingCharacters(in: CharacterSet(charactersIn: " .:-"))
 
+            name = strippingVatMarker(name)
             if isDiscount(name) || amount.negative { lastNameOnly = nil; continue }
             let letters = name.filter { $0.isLetter }.count
             if letters >= 2 {

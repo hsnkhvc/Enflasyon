@@ -38,3 +38,27 @@ enum PriceRiseDetector {
         return result.sorted { $0.change > $1.change }.prefix(5).map { $0 }
     }
 }
+
+/// Fişteki bir ürünün birim fiyatı, kullanıcının koyduğu hedefe ulaştı.
+struct PriceTargetHit: Identifiable, Sendable {
+    var id: UUID
+    var name: String
+    var unit: UnitKind
+    var target: Double
+    var unitPrice: Double
+}
+
+enum PriceTargetDetector {
+    static func hits(in receipt: Receipt, ledger: Ledger) -> [PriceTargetHit] {
+        var seen = Set<UUID>()
+        var result: [PriceTargetHit] = []
+        for line in receipt.lines {
+            guard let id = line.productID, !seen.contains(id), let price = line.unitPrice, price > 0,
+                  let product = ledger.product(id), let target = product.targetUnitPrice, target > 0,
+                  price <= target else { continue }
+            seen.insert(id)
+            result.append(PriceTargetHit(id: id, name: product.name, unit: product.unit, target: target, unitPrice: price))
+        }
+        return result
+    }
+}

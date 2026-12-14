@@ -19,6 +19,8 @@ struct LineDraft: Identifiable, Hashable, Sendable {
     var quantity: Double
     var totalPrice: Double
     var include = true
+    /// Fişteki miktar × birim fiyat satır tutarıyla uyuşmadı; okuma hatası olabilir.
+    var priceMismatch = false
 
     var baseQuantity: Double { quantity * (isWeighed ? 1 : packageSize) }
     var unitPrice: Double? { baseQuantity > 0 && totalPrice > 0 ? totalPrice / baseQuantity : nil }
@@ -91,6 +93,12 @@ struct ReceiptDraft: Hashable, Sendable {
     }
 
     static func line(for item: ParsedItem, market: String?, matcher: ProductMatcher, products: [TrackedProduct]) -> LineDraft {
+        var draft = baseLine(for: item, market: market, matcher: matcher, products: products)
+        draft.priceMismatch = item.priceMismatch
+        return draft
+    }
+
+    private static func baseLine(for item: ParsedItem, market: String?, matcher: ProductMatcher, products: [TrackedProduct]) -> LineDraft {
         let raw = item.rawText
         let size = SizeParser.parse(raw)
         let match = matcher.match(rawText: raw, market: market)

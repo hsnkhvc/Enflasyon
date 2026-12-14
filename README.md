@@ -55,6 +55,9 @@ Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 - **Geçen seferden pahalı**: fiş kaydedilince bir ürün önceki alışa göre ≥%10 pahalıysa bildirim çıkar.
 - **Yıl özeti**: seçilen yılın gelir/gider, en çok harcanan kategoriler, en yoğun ay, en çok zamlanan ürünler, kişisel ve resmi enflasyon; paylaşılabilir kart.
 - **Maaşın alım gücü**: eski ve yeni maaşın enflasyona karşı reel değişimi.
+- **Hedef fiyat**: Ürün ekranında hedef birim fiyat koyarsın; fiş kaydedilince ürün hedefe ya da altına inmişse bildirim çıkar. Uygulama market fiyatını kendisi bilmez, yalnızca eklediğin fişlere bakar.
+- **Aylık özet hatırlatması**: Ayarlar'dan açılır; her ayın 1'inde 10:00'da bildirim gelir.
+- **Fiş okuma**: Fişte bazı satırların miktar satırı ürünün üstünde yazılır; uygulama bunu da anlar. Miktar × fiyat tutarla uyuşmuyorsa satır "fişe bak" uyarısıyla işaretlenir. KDV işareti yanlış okunsa ("X1", "Z20") ürün adına karışmaz.
 
 - Tutarlar `Decimal`; ekranda `₺1.234,56`.
 - Taksit: toplam / n kuruşa yuvarlanır, fark ilk taksite eklenir. Kartlı alışverişte taksitler ekstre kesim tarihlerine düşer; kesimden sonraki alışverişin ilk taksiti sonraki ekstreye yazılır. Plan düzenlenince geçmiş taksitler değişmez.

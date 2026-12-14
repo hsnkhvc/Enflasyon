@@ -223,6 +223,7 @@ jobs:
             echo "::error::Yapı numarası beklenen $BUILD değil: $B"
             exit 1
           fi
+          if ls "$APP" | grep -qiE "^AppIcon.*png$|^Assets.car$"; then echo "Uygulama ikonu: pakette"; else echo "::warning::Uygulama ikonu pakette görünmüyor."; fi
           # Siri/Kısayollar eylemleri için App Intents üst verisi pakette var mı? (bilgi amaçlı)
           if [ -d "$APP/Metadata.appintents" ]; then
             echo "App Intents üst verisi: var"

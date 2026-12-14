@@ -53,11 +53,11 @@ final class ProductNameTests: XCTestCase {
     func testDisplayNameTurkishLetters() {
         XCTAssertEqual(TextNormalizer.displayName("ERIKLI SU 5LT"), "Erikli Su 5lt")
         XCTAssertEqual(TextNormalizer.displayName("K.TAVUK BONFILE"), "K.Tavuk Bonfile")
-        XCTAssertEqual(TextNormalizer.displayName("SUTAS YOGURT KAYMAKS"), "Sütaş Yoğurt Kaymaks")
+        XCTAssertEqual(TextNormalizer.displayName("SUTAS YOGURT KAYMAKS"), "Sütaş Yoğurt Kaymaklı")
         XCTAssertEqual(TextNormalizer.displayName("PINAR SUT 1 LT"), "Pınar Süt 1 Lt")
         XCTAssertEqual(TextNormalizer.displayName("ULKER ALTINBASAK GRI"), "Ülker Altınbaşak Gri")
         XCTAssertEqual(TextNormalizer.displayName("UNAL FIRINDAN 4"), "Unal Fırından 4")
-        XCTAssertEqual(TextNormalizer.displayName("M.SALATALIK CENGELKOY"), "M.Salatalık Çengelköy")
+        XCTAssertEqual(TextNormalizer.displayName("M.SALATALIK CENGELKOY"), "Salatalık Çengelköy")
     }
 
     func testHarmonyForUnknownWords() {

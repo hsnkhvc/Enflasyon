@@ -93,7 +93,15 @@ enum TextNormalizer {
 
     /// Ekranda gösterilecek düzgün ürün adı: "PINAR SUT 1 LT" → "Pınar Süt 1 lt", "ERIKLI SU 5LT" → "Erikli Su 5lt".
     static func displayName(_ raw: String) -> String {
-        aliasKey(raw).split(separator: " ").map { word in
+        var rawWords = aliasKey(raw).split(separator: " ").map(String.init)
+        // Manav reyonu öneki ("M.KABAK KG") ve sondaki tartı birimi ("KG", "ADET") ürün adı değildir.
+        if rawWords.count > 1, rawWords[0].hasPrefix("M."), rawWords[0].count > 2 {
+            rawWords[0] = String(rawWords[0].dropFirst(2))
+        } else if rawWords.count > 1, rawWords[0] == "M." {
+            rawWords.removeFirst()
+        }
+        if rawWords.count > 1, ["KG", "ADET"].contains(rawWords[rawWords.count - 1]) { rawWords.removeLast() }
+        return rawWords.map { word in
             // "K.TAVUK" gibi noktalı/tireli parçalar ayrı ayrı işlenir.
             var result = String()
             var piece = String()

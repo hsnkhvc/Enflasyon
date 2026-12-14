@@ -20,6 +20,10 @@ struct OnboardingView: View {
                          title: "Verilerin sende",
                          text: "Sunucu yok, hesap yok. Tüm fişlerin yalnızca bu cihazda saklanır.")
                     .tag(2)
+                pageView(symbol: "square.grid.2x2.fill",
+                         title: "Harcamalarını da yönet",
+                         text: "Bütçe limiti koy, Kısayollar'dan \"Harcama ekle\" ile saniyede kayıt gir, Araçlar'da yıl özeti, maaşının alım gücü ve kira artışını hesapla.")
+                    .tag(3)
                 VStack(spacing: 20) {
                     Spacer()
                     Image(systemName: "bell.badge")
@@ -40,13 +44,13 @@ struct OnboardingView: View {
                     Spacer()
                 }
                 .padding(32)
-                .tag(3)
+                .tag(4)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
-            Button(page < 3 ? "Devam" : "Şimdilik geç") {
-                if page < 3 {
+            Button(page < 4 ? "Devam" : "Şimdilik geç") {
+                if page < 4 {
                     withAnimation { page += 1 }
                 } else {
                     onFinish()
