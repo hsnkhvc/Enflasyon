@@ -38,6 +38,27 @@ struct ChangeBadge: View {
     }
 }
 
+/// Getiri rozeti: kazanç yeşil, kayıp kırmızı (fiyat artışı rozetinin tersi).
+struct ReturnBadge: View {
+    var change: Double?
+
+    private var color: Color {
+        guard let change else { return .secondary }
+        if change > 0.0005 { return ExpenseStyle.income }
+        if change < -0.0005 { return ExpenseStyle.expense }
+        return .secondary
+    }
+
+    var body: some View {
+        Text(Fmt.signedPercent(change))
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(color)
+            .background(color.opacity(0.12), in: Capsule())
+    }
+}
+
 struct PremiumLock: View {
     var title: String
     var message: String

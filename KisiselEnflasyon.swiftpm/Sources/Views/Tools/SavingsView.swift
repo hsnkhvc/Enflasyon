@@ -88,7 +88,7 @@ struct SavingsView: View {
                 Spacer()
                 Text(Fmt.signedMoney(s.totalGain)).monospacedDigit()
                     .foregroundStyle(s.totalGain >= 0 ? ExpenseStyle.income : ExpenseStyle.expense)
-                ChangeBadge(change: s.totalReturn)
+                ReturnBadge(change: s.totalReturn)
             }
             Divider()
             let beat = s.totalValue >= s.inflationAdjustedCost
@@ -150,10 +150,10 @@ struct HoldingRow: View {
             if let nominal = row.nominalReturn {
                 HStack(spacing: 6) {
                     Text("Getiri").font(.caption).foregroundStyle(.secondary)
-                    ChangeBadge(change: nominal)
+                    ReturnBadge(change: nominal)
                     if let real = row.realReturn, let cpi = row.cpiChange {
                         Text("TÜFE \(Fmt.signedPercent(cpi)) · reel").font(.caption).foregroundStyle(.secondary)
-                        ChangeBadge(change: real)
+                        ReturnBadge(change: real)
                     }
                 }
             }
