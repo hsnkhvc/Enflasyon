@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Birikimler: altın, döviz ve diğer varlıkların alış fiyatına göre güncel değeri ve enflasyona karşı durumu.
 struct SavingsView: View {
@@ -6,6 +7,9 @@ struct SavingsView: View {
     @State private var editing: SavingsHolding?
     @State private var adding = false
     @State private var priceEditing: SavingsAsset?
+    @State private var exportURL: URL?
+    @State private var showImporter = false
+    @State private var importMessage: String?
 
     var body: some View {
         let summary = store.savingsSummary
@@ -50,6 +54,48 @@ struct SavingsView: View {
             }
         }
         .navigationTitle("Birikimler")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if let exportURL, !store.holdings.isEmpty {
+                        ShareLink(item: exportURL) { Label("Dışa aktar (CSV)", systemImage: "square.and.arrow.up") }
+                    }
+                    Button { showImporter = true } label: { Label("İçe aktar (CSV)", systemImage: "square.and.arrow.down") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel("Dışa ve içe aktar")
+            }
+        }
+        .onAppear { exportURL = store.exportHoldingsCSV() }
+        .onChange(of: store.holdings) { _, _ in exportURL = store.exportHoldingsCSV() }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
+            switch result {
+            case .success(let url):
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url),
+                      let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1254) else {
+                    importMessage = "Dosya okunamadı."
+                    return
+                }
+                let r = store.importHoldings(csv: text)
+                var parts = ["\(r.added) birikim eklendi."]
+                if r.duplicates > 0 { parts.append("\(r.duplicates) kayıt zaten vardı, atlandı.") }
+                if r.invalid > 0 { parts.append("\(r.invalid) satır okunamadı.") }
+                if r.added == 0, r.duplicates == 0, r.invalid > 0 {
+                    parts.append("Sütunlar: Varlık; Ad; Miktar; Birim maliyet (TL); Tarih (gg.aa.yyyy); Not.")
+                }
+                importMessage = parts.joined(separator: " ")
+            case .failure:
+                importMessage = "Dosya açılamadı."
+            }
+        }
+        .alert("İçe aktarma", isPresented: Binding(get: { importMessage != nil }, set: { if !$0 { importMessage = nil } })) {
+            Button("Tamam", role: .cancel) {}
+        } message: {
+            Text(importMessage ?? "")
+        }
         .overlay {
             if store.holdings.isEmpty {
                 ContentUnavailableView {

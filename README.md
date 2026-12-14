@@ -39,7 +39,7 @@ Enflasyonum ekranı (fiş/ürün tabanlı kişisel enflasyon, bütçe ağırlık
 Gider takibi spesifikasyonu: `docs/Gider-Takibi-Modulu.md`.
 
 **Araçlar** (Ana sayfa → Araçlar):
-- **Birikimler**: altın (gram, 22 ayar, çeyrek, yarım, tam, cumhuriyet), döviz ve diğer varlıklar; alış fiyatına göre kâr/zarar, alıştan bu yana TÜFE'ye göre reel getiri. Kurlar TCMB `today.xml`, altın `api.gold-api.com` ons fiyatı × dolar kuru (has altın değeri); fiyat elle de girilebilir.
+- **Birikimler**: altın (gram, 22 ayar, çeyrek, yarım, tam, cumhuriyet), döviz ve diğer varlıklar; alış fiyatına göre kâr/zarar, alıştan bu yana TÜFE'ye göre reel getiri. Kurlar TCMB `today.xml`, altın `api.gold-api.com` ons fiyatı × dolar kuru (has altın değeri); fiyat elle de girilebilir. Sağ üstteki menüden birikimler CSV olarak dışa aktarılır (Varlık; Ad; Miktar; Birim maliyet; Tarih gg.aa.yyyy; Not) ve aynı biçimdeki CSV içe aktarılır; aynı varlık, miktar, maliyet ve gün zaten varsa tekrar eklenmez. Kâr yeşil, zarar kırmızı gösterilir.
 - **Kira artışı**: 12 aylık TÜFE ortalamalarına göre değişim (TBK 344), aylık oranlardan endeksle hesaplanır.
 - **Abonelikler**: etkin tekrarlayan giderlerin aylık/yıllık toplamı ve tutar artışları.
 - **Alışveriş listesi**: fişlerdeki son fiyatlarla tahmini tutar ve en ucuz market; barkod okutarak ürün ekleme.

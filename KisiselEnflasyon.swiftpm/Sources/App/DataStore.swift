@@ -325,6 +325,16 @@ final class DataStore {
     /// Dışa aktarım için CSV (Excel'de açılır).
     func exportCSV() -> URL? { writeCSV(CSVExport.receiptLines(ledger), name: "kisisel-enflasyon-fis-satirlari.csv") }
 
+    func exportHoldingsCSV() -> URL? { writeCSV(SavingsCSV.export(ledger.holdings), name: "kisisel-enflasyon-birikimler.csv") }
+
+    /// CSV metnindeki birikimleri ekler. Okunamayan satır ve tekrar sayısını döner.
+    func importHoldings(csv: String) -> (added: Int, duplicates: Int, invalid: Int) {
+        let parsed = SavingsCSV.parse(csv)
+        let result = ledger.importHoldings(parsed.holdings)
+        if result.added > 0 { changed() }
+        return (result.added, result.duplicates, parsed.invalid)
+    }
+
     func exportTransactionsCSV() -> URL? { writeCSV(CSVExport.transactions(ledger), name: "kisisel-enflasyon-islemler.csv") }
 
     private func writeCSV(_ text: String, name: String) -> URL? {

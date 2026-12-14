@@ -125,3 +125,60 @@ final class ExtrasTests: XCTestCase {
         XCTAssertTrue(PriceRiseDetector.rises(in: first, ledger: l).isEmpty)
     }
 }
+
+private func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+    Calendar.turkey.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
+}
+
+final class SavingsCSVTests: XCTestCase {
+    private func sample() -> [SavingsHolding] {
+        [
+            SavingsHolding(asset: .gramGold, quantity: Decimal(string: "9")!, unitCost: Decimal(string: "6400")!, date: day(2026, 12, 14)),
+            SavingsHolding(asset: .gramGold, quantity: Decimal(string: "0.02")!, unitCost: Decimal(string: "5957.5")!, date: day(2026, 11, 3), note: "hediye; ufak"),
+            SavingsHolding(asset: .other, name: "=Fon", quantity: 3, unitCost: 100, date: day(2026, 1, 5)),
+        ]
+    }
+
+    func testRoundTrip() {
+        let text = SavingsCSV.export(sample())
+        let parsed = SavingsCSV.parse(text)
+        XCTAssertEqual(parsed.invalid, 0)
+        XCTAssertEqual(parsed.holdings.count, 3)
+        let small = parsed.holdings.first { $0.quantity == Decimal(string: "0.02")! }
+        XCTAssertEqual(small?.unitCost, Decimal(string: "5957.5")!)
+        XCTAssertEqual(small?.note, "hediye; ufak")
+        let fon = parsed.holdings.first { $0.asset == .other }
+        XCTAssertEqual(fon?.name, "=Fon")   // formül koruması geri alınır
+    }
+
+    func testFormulaGuardInExport() {
+        let text = SavingsCSV.export(sample())
+        XCTAssertTrue(text.contains("\"'=Fon\""))
+    }
+
+    func testParsesCommaDelimitedAndNoHeader() {
+        let csv = "gramGold,,2,\"6.100,50\",05.12.2026,\nusd,,100,35.5,2026-11-01,"
+        let r = SavingsCSV.parse(csv)
+        XCTAssertEqual(r.holdings.count, 2)
+        XCTAssertEqual(r.holdings[0].unitCost, Decimal(string: "6100.5")!)
+        XCTAssertEqual(r.holdings[1].asset, .usd)
+    }
+
+    func testInvalidRowsCounted() {
+        let csv = SavingsCSV.header + "\nBilinmeyen;;1;10;01.01.2026;\nDolar;;abc;10;01.01.2026;\nDolar;;1;10;31.31.2026;\nDolar;;1;10;01.01.2026;"
+        let r = SavingsCSV.parse(csv)
+        XCTAssertEqual(r.holdings.count, 1)
+        XCTAssertEqual(r.invalid, 3)
+    }
+
+    func testImportSkipsDuplicates() {
+        var ledger = Ledger()
+        ledger.holdings = sample()
+        let result = ledger.importHoldings(SavingsCSV.parse(SavingsCSV.export(sample())).holdings)
+        XCTAssertEqual(result.added, 0)
+        XCTAssertEqual(result.duplicates, 3)
+        let more = ledger.importHoldings([SavingsHolding(asset: .usd, quantity: 10, unitCost: 30, date: day(2026, 2, 2))])
+        XCTAssertEqual(more.added, 1)
+        XCTAssertEqual(ledger.holdings.count, 4)
+    }
+}
