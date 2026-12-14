@@ -28,7 +28,7 @@ Market fişlerini okuyup kullanıcının kendi sepetinin enflasyonunu hesaplayan
 
 `Ana sayfa | İşlemler | ➕ | Genel rapor | Ayarlar`
 
-- **Ana sayfa** (modül merkezi): bu ayın gelir/gider/kalan özeti, Enflasyonum kartı ve modüller. Her modül kendi ekranını açar: *Alışveriş ve enflasyon* (Fiş tara, Fişler, Ürünler ve fiyatlar, Raporlar), *Para yönetimi* (Bütçe limitleri, Kartlar, Tekrarlayan işlemler, Kategoriler), *Araçlar* (Birikimler, Alışveriş listesi, Kira artışı, Abonelikler, Birim fiyat, Yıl özeti, Maaşın alım gücü), *Veri* (Dışa aktar ve yedekle)
+- **Ana sayfa** (modül merkezi): bu ayın harcama/kalan özeti, üstte kayan içgörü şeridi (bütçe uyarıları, aylık enflasyon, yıl özeti, öneriler) ve farklı boyutlarda renkli modül kartları: Enflasyonum, Fiş tara, Bütçe limitleri, Kartlar, Birikimler, Alışveriş listesi, Kira artışı, Maaş alım gücü, Yıl özeti, Abonelikler, Birim fiyat, Tekrarlayan işlemler, Fişler, Ürünler, Raporlar, Kategoriler, Dışa aktar ve yedekle
 - **İşlemler**: günlere göre gruplu liste, günlük toplam, arama, filtre (tür, kategori, kart, tarih), kaydırarak sil/düzenle
 - **➕**: gelir/gider ekleme (tutar + kategori + Kaydet), taksit (2–36), tekrarlayan işlem; fiş tarama kısayolu
 - **Genel rapor**: ay seçici, gelir/gider/kalan, kategori halka grafiği, bütçe durumu, yaklaşan kart ödemeleri, Enflasyonum özeti (kişisel ve resmî oran), son işlemler, ayrıntılı raporlar

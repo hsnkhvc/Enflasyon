@@ -53,6 +53,10 @@ struct RecurringRulesView: View {
         var text = rule.frequency.title
         if rule.frequency != .weekly { text += ", ayın \(rule.dayOfMonth). günü" }
         if !rule.isActive { text += " · durduruldu" }
+        if let end = rule.endDate, Calendar.turkey.dayStart(end) < Calendar.turkey.dayStart(Date()) {
+            return text + " · bitti (\(Fmt.shortDate(end)))"
+        }
+        if let end = rule.endDate { text += " · bitiş \(Fmt.shortDate(end))" }
         let next = RecurringService.occurrences(of: rule, after: Date(), through: Date().addingTimeInterval(400 * 86_400), limit: 1).first
         if rule.isActive, let next { text += " · sonraki \(Fmt.shortDate(next))" }
         return text
@@ -175,6 +179,8 @@ struct RecurringRuleEditView: View {
         guard let amount = Money.parse(amountText), amount > 0 else { return }
         var r = rule ?? RecurringRule(title: "", kind: kind, amount: amount, frequency: frequency,
                                       dayOfMonth: dayOfMonth, startDate: startDate)
+        // Başlangıç, sıklık ya da gün değiştiyse eksik dönemler yeniden hesaplanır (var olan kayıtlar çoğalmaz).
+        if r.startDate != startDate || r.frequency != frequency || r.dayOfMonth != dayOfMonth { r.lastGeneratedDate = nil }
         r.title = title.trimmingCharacters(in: .whitespaces)
         r.kind = kind
         r.amount = Money.round(amount)
