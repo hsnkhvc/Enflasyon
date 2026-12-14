@@ -93,7 +93,7 @@ App Store Connect > uygulama > **Uygulama Gizliliği** > Veri toplama: **Hayır,
 1. App Store Connect > uygulama > **Abonelikler** > abonelik grubu: "Premium"
 2. Ürünler:
    - `com.hsnkhvc.kisiselenflasyon.premium.aylik`: 1 ay, 59,99 TL
-   - `com.hsnkhvc.kisiselenflasyon.premium.yillik`: 1 yıl, 399,99 TL, tanıtım teklifi: 1 hafta ücretsiz deneme
+   - `com.hsnkhvc.kisiselenflasyon.premium.yillik2`: 1 yıl, 399,99 TL, tanıtım teklifi: 1 hafta ücretsiz deneme
 3. Her birine Türkçe görünen ad ("Premium Aylık" / "Premium Yıllık") ve açıklama ekle.
 4. Ödeme yapılan uygulamalar sözleşmesi imzalı olmalı.
 

@@ -125,7 +125,7 @@ App Store Connect'te bir abonelik grubu içinde şu ürünleri oluştur (`Source
 | Ürün kimliği | Önerilen fiyat |
 | --- | --- |
 | `com.hsnkhvc.kisiselenflasyon.premium.aylik` | 59,99 TL / ay |
-| `com.hsnkhvc.kisiselenflasyon.premium.yillik` | 399,99 TL / yıl, 7 gün ücretsiz deneme |
+| `com.hsnkhvc.kisiselenflasyon.premium.yillik2` | 399,99 TL / yıl, 7 gün ücretsiz deneme |
 
 Ürünler tanımlanana kadar abonelik ekranı "yüklenemedi" der; DEBUG derlemede Ayarlar'daki **Geliştirici: Premium'u aç** anahtarıyla premium ekranları denenebilir. Bundle ID (`com.hsnkhvc.kisiselenflasyon`) değişirse ürün kimliklerini de güncelle.
 

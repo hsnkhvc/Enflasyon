@@ -8,7 +8,7 @@ import StoreKit
 final class PremiumStore {
     /// App Store Connect'te aynı kimliklerle oluşturulmalı (bir abonelik grubunda).
     static let productIDs = [
-        "com.hsnkhvc.kisiselenflasyon.premium.yillik",
+        "com.hsnkhvc.kisiselenflasyon.premium.yillik2",
         "com.hsnkhvc.kisiselenflasyon.premium.aylik",
     ]
 
