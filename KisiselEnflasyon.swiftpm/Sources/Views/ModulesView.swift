@@ -5,15 +5,24 @@ struct ModulesView: View {
     @Environment(DataStore.self) private var store
     @State private var flow: ScanFlowView.Mode?
     @State private var path = NavigationPath()
+    /// Genel rapor sekmesine geçer.
+    var openReport: () -> Void = {}
 
-    private enum Route: Hashable { case inflation }
+    private enum Route: Hashable { case inflation, budgets, yearReview }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 12) {
                     monthBanner
-                    InsightStrip(insights: insights)
+                    InsightStrip(insights: insights) { target in
+                        switch target {
+                        case .inflation: path.append(Route.inflation)
+                        case .budgets: path.append(Route.budgets)
+                        case .yearReview: path.append(Route.yearReview)
+                        case .scan: flow = .scan
+                        }
+                    }
                     bigRow
                     pairRow(
                         QuietCard(title: "Bütçe limitleri", subtitle: budgetSubtitle, symbol: "target", color: .red) { BudgetsView() },
@@ -30,7 +39,13 @@ struct ModulesView: View {
                 .padding(.bottom, 24)
             }
             .navigationTitle("Ana sayfa")
-            .navigationDestination(for: Route.self) { _ in HomeView(embedded: true) }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .inflation: HomeView(embedded: true)
+                case .budgets: BudgetsView()
+                case .yearReview: YearReviewView()
+                }
+            }
             .sheet(item: $flow) { mode in ScanFlowView(mode: mode) }
         }
     }
@@ -60,7 +75,12 @@ struct ModulesView: View {
 
     private var monthBanner: some View {
         let s = store.analytics.summary(for: MonthKey(Date()))
-        return HStack {
+        return Button(action: openReport) { bannerContent(s) }
+            .buttonStyle(.plain)
+    }
+
+    private func bannerContent(_ s: MonthlySummary) -> some View {
+        HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(MonthKey(Date()).longLabel).font(.caption).foregroundStyle(.secondary)
                 Text("Harcanan \(Fmt.money(s.expense))")
@@ -73,6 +93,7 @@ struct ModulesView: View {
                     .font(.headline.monospacedDigit())
                     .foregroundStyle(s.net < 0 ? ExpenseStyle.expense : Theme.personal)
             }
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }
         .padding(14)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -115,32 +136,36 @@ struct ModulesView: View {
                 symbol: status.level == .over ? "exclamationmark.triangle.fill" : "target",
                 title: status.level == .over ? "\(name) bütçesi aşıldı" : "\(name) bütçesi doluyor",
                 message: "Limitin %\(percent)'ini kullandın.",
-                colors: status.level == .over ? [.red, .orange] : [.orange, .yellow]))
+                colors: status.level == .over ? [.red, .orange] : [.orange, .yellow], target: .budgets))
         }
         if let monthly = store.result.latestMonthlyRate, let m = store.result.monthsWithData.last {
             list.append(Insight(
                 symbol: "chart.line.uptrend.xyaxis",
                 title: "\(m.longLabel) enflasyonun \(Fmt.signedPercent(monthly, digits: 1))",
                 message: store.result.annualRate.map { "Yıllık oranın \(Fmt.percent($0))." } ?? "Aylık kişisel oranın.",
-                colors: [Color(red: 0.39, green: 0.40, blue: 0.95), Color(red: 0.22, green: 0.19, blue: 0.64)]))
+                colors: [Color(red: 0.39, green: 0.40, blue: 0.95), Color(red: 0.22, green: 0.19, blue: 0.64)],
+                target: .inflation))
         }
         let calendar = Calendar.turkey
         let monthNumber = calendar.component(.month, from: Date())
         if monthNumber == 12 || monthNumber == 1, !store.reviewYears.isEmpty {
             list.append(Insight(symbol: "sparkles", title: "Yıl özetin hazır",
-                                message: "Araçlar'dan paylaşılabilir kartı gör.", colors: [.pink, .orange]))
+                                message: "Paylaşılabilir kartı görmek için dokun.", colors: [.pink, .orange],
+                                target: .yearReview))
         }
         if store.receipts.count < 3 {
             list.append(Insight(symbol: "doc.viewfinder", title: "Fiş ekle, enflasyonunu gör",
-                                message: "Birkaç fişle kişisel enflasyon hesaplanmaya başlar.", colors: [.orange, .red]))
+                                message: "Birkaç fişle kişisel enflasyon hesaplanmaya başlar.", colors: [.orange, .red],
+                                target: .scan))
         }
         if store.budgets.isEmpty {
             list.append(Insight(symbol: "target", title: "Bütçe limiti koy",
-                                message: "Kategori başına aylık limit belirle, aşılınca haber verelim.", colors: [.teal, .green]))
+                                message: "Kategori başına aylık limit belirle, aşılınca haber verelim.", colors: [.teal, .green],
+                                target: .budgets))
         }
         if list.isEmpty {
             list.append(Insight(symbol: "checkmark.seal.fill", title: "Her şey yolunda",
-                                message: "Bütçelerin limitin altında.", colors: [.green, .mint]))
+                                message: "Bütçelerin limitin altında.", colors: [.green, .mint], target: .budgets))
         }
         return list
     }
@@ -149,20 +174,25 @@ struct ModulesView: View {
 // MARK: - İçgörü şeridi
 
 struct Insight: Identifiable {
+    enum Target { case inflation, budgets, yearReview, scan }
+
     var id = UUID()
     var symbol: String
     var title: String
     var message: String
     var colors: [Color]
+    var target: Target
 }
 
 struct InsightStrip: View {
     var insights: [Insight]
+    var open: (Insight.Target) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(insights) { insight in
+                    Button { open(insight.target) } label: {
                     HStack(spacing: 12) {
                         Image(systemName: insight.symbol)
                             .font(.title)
@@ -177,6 +207,8 @@ struct InsightStrip: View {
                     .frame(width: 300, height: 96, alignment: .leading)
                     .background(LinearGradient(colors: insight.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }

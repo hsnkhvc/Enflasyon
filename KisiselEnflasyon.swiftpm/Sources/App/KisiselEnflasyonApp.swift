@@ -79,7 +79,7 @@ struct RootView: View {
             // Ortadaki + bir sekme değil: işlem ekleme sayfasını açar.
             if newValue == .add { showAdd = true } else { tab = newValue }
         })) {
-            ModulesView()
+            ModulesView(openReport: { tab = .report })
                 .tag(AppTab.home)
                 .tabItem { Label("Ana sayfa", systemImage: "square.grid.2x2.fill") }
             TransactionListView()
