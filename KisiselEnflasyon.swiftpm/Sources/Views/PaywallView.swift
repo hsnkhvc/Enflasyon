@@ -60,6 +60,11 @@ struct PaywallView: View {
                     }
                     Button("Satın almaları geri yükle") { Task { await premium.restore() } }
                         .font(.footnote)
+                    HStack(spacing: 16) {
+                        Link("Gizlilik Politikası", destination: URL(string: "https://github.com/hsnkhvc/Enflasyon/blob/main/docs/gizlilik.md")!)
+                        Link("Kullanım Koşulları", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    }
+                    .font(.footnote)
                     Text("Abonelik, dönem bitiminden en az 24 saat önce iptal edilmezse otomatik yenilenir. Ayarlar > Apple Kimliği > Abonelikler bölümünden yönetebilirsin.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -85,7 +90,15 @@ struct PaywallView: View {
         }
         var text = "\(product.displayPrice) / \(period)"
         if let intro = sub.introductoryOffer, intro.paymentMode == .freeTrial {
-            text += " · \(intro.period.value) \(intro.period.unit == .day ? "gün" : "hafta") ücretsiz dene"
+            let unit: String
+            switch intro.period.unit {
+            case .day: unit = "gün"
+            case .week: unit = "hafta"
+            case .month: unit = "ay"
+            case .year: unit = "yıl"
+            @unknown default: unit = "dönem"
+            }
+            text += " · \(intro.period.value) \(unit) ücretsiz dene"
         }
         return text
     }
