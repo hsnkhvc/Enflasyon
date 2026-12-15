@@ -10,7 +10,6 @@ struct PaywallView: View {
         ("chart.bar.xaxis", "Aylık ve kategori raporları"),
         ("eye.trianglebadge.exclamationmark", "Gizli zam tespiti"),
         ("banknote", "Maaş karşılaştırması"),
-        ("tablecells", "Excel'e (CSV) aktarma"),
         ("creditcard", "Sınırsız kredi kartı (ücretsizde 1 kart)"),
         ("tag", "Kendi kategorilerini oluşturma"),
     ]

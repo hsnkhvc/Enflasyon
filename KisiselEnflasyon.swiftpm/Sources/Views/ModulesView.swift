@@ -347,6 +347,7 @@ struct ToolsListView: View {
 
     var body: some View {
         List {
+            NavigationLink { MarketFiyatiView() } label: { row("Market Fiyatı", "Raf fiyatlarını ara", "magnifyingglass", .green) }
             NavigationLink { RentCalculatorView() } label: { row("Kira artışı", "Yasal üst sınır", "house.fill", .purple) }
             NavigationLink { PurchasingPowerView() } label: { row("Maaşın alım gücü", "Enflasyona karşı", "banknote.fill", .teal) }
             NavigationLink { YearReviewView() } label: { row("Yıl özeti", "Paylaşılabilir kart", "sparkles", .pink) }
