@@ -85,6 +85,12 @@ def main():
     for b in builds:
         a = b["attributes"]
         print("  yapı", a.get("version"), a.get("processingState"), "süresi doldu:", a.get("expired"))
+        try:
+            d = c.request("GET", f"/builds/{b['id']}/buildBetaDetail").get("data", {}).get("attributes", {})
+            print("     TestFlight: iç test", d.get("internalBuildState"), "| dış test", d.get("externalBuildState"),
+                  "| otomatik bildirim", d.get("autoNotifyEnabled"))
+        except SystemExit as e:
+            print("     TestFlight ayrıntısı okunamadı:", str(e)[:160])
 
     infos = c.request("GET", f"/apps/{app_id}/appInfos").get("data", [])
     for i in infos:
