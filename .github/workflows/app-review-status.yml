@@ -1,0 +1,73 @@
+name: App Store inceleme durumu
+
+# Linux'ta saatte bir çalışır (ucuz), yalnızca okur. Durum değişince
+# "App Store inceleme durumu" konusuna yorum yazar; GitHub bildirim gönderir.
+# İş bitince Actions > bu iş akışı > "Disable workflow" ile kapatılabilir.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: app-review-status
+  cancel-in-progress: false
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      GH_TOKEN: ${{ github.token }}
+      BUNDLE_ID: com.hsnkhvc.kisiselenflasyon
+      TITLE: App Store inceleme durumu
+    steps:
+      - uses: actions/checkout@v4
+      - name: Durumu oku
+        run: |
+          clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+          export KEY_ID=$(clean "$ASC_KEY_ID") ISSUER_ID=$(clean "$ASC_ISSUER_ID")
+          export KEY_PATH="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
+          python3 - "$KEY_PATH" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ.get("ASC_KEY_P8", "")
+          def body_of(t):
+              m = re.search(r"-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----", t, re.S)
+              return re.sub(r"\s+", "", m.group(1)) if m else None
+          body = body_of(raw)
+          if body is None:
+              compact = re.sub(r"\s+", "", raw)
+              try:
+                  dec = base64.b64decode(compact + "=" * (-len(compact) % 4))
+              except Exception:
+                  dec = b""
+              body = compact if dec[:1] == b"\x30" else (body_of(dec.decode("utf-8", "ignore")) or "")
+          lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+          open(sys.argv[1], "w").write("-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----\n")
+          PY
+          chmod 600 "$KEY_PATH"
+          OUT="$RUNNER_TEMP/status.txt" python3 scripts/asc_review_status.py
+      - name: Değiştiyse bildir
+        run: |
+          NEW="$(cat "$RUNNER_TEMP/status.txt")"
+          REPO="${GITHUB_REPOSITORY}"
+          NUM=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+                --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          BODY_NEW=$(printf 'Son durum:\n\n%s\n\nSaatte bir kontrol edilir. Kapatmak için Actions > "%s" > Disable workflow.\n' "$NEW" "$TITLE")
+          if [ -z "$NUM" ]; then
+            gh api "repos/$REPO/issues" -f title="$TITLE" -f body="$BODY_NEW" --jq .html_url
+            exit 0
+          fi
+          OLD=$(gh api "repos/$REPO/issues/$NUM" --jq .body | sed -n '/^- /p')
+          if [ "$OLD" = "$NEW" ]; then
+            echo "Değişiklik yok."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$REPO/issues/$NUM" -f body="$BODY_NEW" > /dev/null
+          gh api "repos/$REPO/issues/$NUM/comments" \
+            -f body="$(printf '@%s inceleme durumu değişti:\n\n%s\n' "$GITHUB_REPOSITORY_OWNER" "$NEW")" --jq .html_url
