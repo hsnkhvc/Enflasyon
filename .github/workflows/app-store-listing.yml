@@ -1,0 +1,47 @@
+name: App Store sürüm sayfası
+
+# Linux'ta çalışır (ucuz). Taslak sürümün metinlerini App Store Connect'e yazar; incelemeye göndermez.
+# mode=inspect yalnızca okur, mode=apply yazar.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "inspect (yalnızca oku) veya apply (yaz)"
+        default: inspect
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sürüm sayfasını güncelle
+        env:
+          MODE: ${{ inputs.mode }}
+          BUNDLE_ID: com.hsnkhvc.kisiselenflasyon
+        run: |
+          clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+          export KEY_ID=$(clean "$ASC_KEY_ID") ISSUER_ID=$(clean "$ASC_ISSUER_ID")
+          export KEY_PATH="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
+          python3 - "$KEY_PATH" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ.get("ASC_KEY_P8", "")
+          def body_of(t):
+              m = re.search(r"-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----", t, re.S)
+              return re.sub(r"\s+", "", m.group(1)) if m else None
+          body = body_of(raw)
+          if body is None:
+              compact = re.sub(r"\s+", "", raw)
+              try:
+                  dec = base64.b64decode(compact + "=" * (-len(compact) % 4))
+              except Exception:
+                  dec = b""
+              body = compact if dec[:1] == b"\x30" else (body_of(dec.decode("utf-8", "ignore")) or "")
+          lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+          open(sys.argv[1], "w").write("-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----\n")
+          PY
+          chmod 600 "$KEY_PATH"
+          python3 scripts/asc_listing.py
