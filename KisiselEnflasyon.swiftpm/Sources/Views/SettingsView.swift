@@ -53,9 +53,9 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("iCloud senkronizasyonu", value: "Kapalı")
+                    LabeledContent("iCloud senkronizasyonu", value: "Yakında")
                 } footer: {
-                    Text("Bu sürümde veriler yalnızca bu cihazda saklanır ve iPhone yedeğinle birlikte yedeklenir. Cihazlar arası senkronizasyon sonraki bir sürümde gelecek.")
+                    Text("Şimdilik veriler yalnızca bu cihazda saklanır ve iPhone yedeğinle birlikte yedeklenir. Başka cihaza taşımak için “Dışa aktar ve yedekle” bölümünü kullanabilirsin. Cihazlar arası senkronizasyon yakında geliyor.")
                 }
 
                 Section {
