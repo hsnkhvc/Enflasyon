@@ -112,7 +112,14 @@ struct RecurringRuleEditView: View {
                         DatePicker("Bitiş", selection: $endDate, in: startDate..., displayedComponents: .date)
                     }
                 } footer: {
-                    Text("Ayda olmayan gün (ör. 31) ayın son gününe kayar. Uygulama her açıldığında eksik kalan işlemler eklenir.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Ayda olmayan gün (ör. 31) ayın son gününe kayar. Uygulama her açıldığında eksik kalan işlemler eklenir. Gün ya da başlangıç değişirse eski günlerdeki otomatik kayıtlar yenileriyle değiştirilir.")
+                        if rule == nil, let note = RecurringService.backfillNote(for: RecurringRule(
+                            title: "", kind: kind, amount: 1, frequency: frequency,
+                            dayOfMonth: dayOfMonth, startDate: startDate)) {
+                            Text(note).foregroundStyle(.orange)
+                        }
+                    }
                 }
                 Section("Ödeme") {
                     Picker("Ödeme yöntemi", selection: $method) {

@@ -428,8 +428,23 @@ extension Ledger {
         }
     }
 
-    mutating func upsert(_ rule: RecurringRule) {
+    /// Kuralı ekler ya da günceller. Başlangıç, sıklık, gün ya da bitiş değiştiyse bu kuralın
+    /// daha önce ürettiği ve yeni takvime uymayan işlemleri siler; böylece her ayda çift kayıt
+    /// (ör. eski ve yeni maaş günü) oluşmaz. Takvime uyan işlemler (elle düzenlenmiş olsa da) kalır.
+    mutating func upsert(_ rule: RecurringRule, today: Date = Date(), calendar: Calendar = .turkey) {
         if let i = recurringRules.firstIndex(where: { $0.id == rule.id }) {
+            let old = recurringRules[i]
+            var rule = rule
+            let scheduleChanged = old.startDate != rule.startDate || old.frequency != rule.frequency
+                || old.dayOfMonth != rule.dayOfMonth || old.endDate != rule.endDate
+            if scheduleChanged {
+                rule.lastGeneratedDate = nil
+                let valid = Set(RecurringService.occurrences(of: rule, after: nil, through: today, calendar: calendar)
+                    .map { calendar.dayStart($0) })
+                transactions.removeAll { t in
+                    t.recurringRuleID == rule.id && !valid.contains(calendar.dayStart(t.date))
+                }
+            }
             recurringRules[i] = rule
         } else {
             recurringRules.append(rule)

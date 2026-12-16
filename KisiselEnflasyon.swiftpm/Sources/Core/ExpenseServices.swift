@@ -207,6 +207,13 @@ enum RecurringService {
         return result
     }
 
+    /// Başlangıç tarihi geçmişteyse kayıt anında geriye dönük eklenecek işlem sayısı için uyarı metni.
+    static func backfillNote(for rule: RecurringRule, today: Date = Date(), calendar: Calendar = .turkey) -> String? {
+        let count = occurrences(of: rule, after: nil, through: today, calendar: calendar).count
+        guard count > 1 else { return nil }
+        return "Başlangıç geçmişte: kaydedince geçmiş dönemler için \(count) işlem birden eklenir. Yalnızca bundan sonrası için başlangıcı bugüne al."
+    }
+
     /// Aktif kurallar için bugüne kadar eksik kalan işlemleri üretir.
     /// Aynı kural + aynı gün için ikinci işlem üretilmez (iki cihazda çift kayıt olmasın).
     static func generate(rules: [RecurringRule], existing: [MoneyTransaction], today: Date = Date(),

@@ -127,6 +127,11 @@ struct AddTransactionView: View {
                                 ForEach(RecurrenceFrequency.allCases) { Text($0.title).tag($0) }
                             }
                             Text(recurrenceHint).font(.footnote).foregroundStyle(.secondary)
+                            if let note = RecurringService.backfillNote(for: RecurringRule(
+                                title: "", kind: kind, amount: 1, frequency: frequency,
+                                dayOfMonth: Calendar.turkey.component(.day, from: date), startDate: date)) {
+                                Text(note).font(.footnote).foregroundStyle(.orange)
+                            }
                         }
                     }
                 }

@@ -130,6 +130,29 @@ final class RecurringTests: XCTestCase {
         XCTAssertEqual(dates, [[2026, 3, 1], [2026, 3, 8], [2026, 3, 15]])
     }
 
+    func testChangingSalaryDayDoesNotDuplicatePastMonths() {
+        var ledger = Ledger()
+        var rule = RecurringRule(title: "Maaş", kind: .income, amount: 50000, frequency: .monthly,
+                                 dayOfMonth: 15, startDate: day(2026, 1, 15))
+        ledger.upsert(rule, today: day(2026, 3, 20))
+        XCTAssertEqual(ledger.generateRecurring(today: day(2026, 3, 20)), 3)
+
+        // Maaş günü 15'ten 1'e alınır: eski günlerdeki kayıtlar silinir, her ay tek maaş kalır.
+        rule = ledger.recurringRules[0]
+        rule.dayOfMonth = 1
+        ledger.upsert(rule, today: day(2026, 3, 20))
+        ledger.generateRecurring(today: day(2026, 3, 20))
+        let dates = ledger.transactions.map(\.date).sorted().map(parts)
+        XCTAssertEqual(dates, [[2026, 2, 1], [2026, 3, 1]])
+
+        // Yalnızca tutar değişirse geçmiş kayıtlar olduğu gibi kalır.
+        rule = ledger.recurringRules[0]
+        rule.amount = 60000
+        ledger.upsert(rule, today: day(2026, 3, 20))
+        ledger.generateRecurring(today: day(2026, 3, 20))
+        XCTAssertEqual(ledger.transactions.map(\.amount), [50000, 50000])
+    }
+
     func testInactiveRuleSkipped() {
         var ledger = Ledger()
         var rule = RecurringRule(title: "Spor", kind: .expense, amount: 900, frequency: .monthly, dayOfMonth: 5, startDate: day(2026, 1, 1))
