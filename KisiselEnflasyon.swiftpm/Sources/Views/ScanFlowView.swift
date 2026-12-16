@@ -1,4 +1,5 @@
 import PhotosUI
+import StoreKit
 import SwiftUI
 
 /// Fiş tara → metni oku → ürünleri onayla akışı.
@@ -12,6 +13,9 @@ struct ScanFlowView: View {
 
     @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
+    @AppStorage("savedReceiptCount") private var savedReceiptCount = 0
+    @AppStorage("reviewRequestedVersion") private var reviewRequestedVersion = ""
     @State private var draft: ReceiptDraft?
     @State private var showCamera = false
     @State private var photoItem: PhotosPickerItem?
@@ -25,6 +29,7 @@ struct ScanFlowView: View {
                 if let binding = Binding($draft) {
                     ReceiptReviewView(draft: binding) { final in
                         store.commit(final)
+                        askForReviewIfDue()
                         dismiss()
                     }
                 } else if isProcessing {
@@ -100,6 +105,20 @@ struct ScanFlowView: View {
             }
         }
         .navigationTitle("Fiş ekle")
+    }
+
+    /// Üçüncü fiş kaydedildikten sonra, her sürümde en fazla bir kez puan ister.
+    /// Pencereyi gösterip göstermemeye Apple karar verir (yılda en çok 3 kez).
+    private func askForReviewIfDue() {
+        savedReceiptCount += 1
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        guard savedReceiptCount >= 3, reviewRequestedVersion != version else { return }
+        reviewRequestedVersion = version
+        let request = requestReview
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            request()
+        }
     }
 
     private func process(_ images: [UIImage]) {

@@ -40,7 +40,7 @@ Harcamalarını yönet
 • Kısayollar ve Siri ile saniyede harcama ekleme.
 
 Araçlar
-• Kira artışı hesaplama, abonelikler, alışveriş listesi, birim fiyat karşılaştırma.
+• Market Fiyatı araması, kira artışı hesaplama, abonelikler, alışveriş listesi, birim fiyat karşılaştırma.
 • Yıl özeti kartı ve maaşının enflasyona karşı alım gücü.
 • Excel için CSV dışa aktarma, yedekleme ve geri yükleme.
 
@@ -48,7 +48,7 @@ Gizlilik
 Hesap yok, sunucu yok. Fişlerin ve harcamaların yalnızca telefonunda saklanır. Face ID ile kilitleyebilirsin.
 
 Premium (isteğe bağlı abonelik)
-Fiş tarama her zaman ücretsiz. Premium ile tüm fiyat geçmişi, aylık ve kategori raporları, gizli zam tespiti, maaş karşılaştırması, CSV aktarma, sınırsız kredi kartı ve kendi kategorilerin açılır. Aylık 49,99 TL veya yıllık 399,99 TL (7 gün ücretsiz deneme). Abonelik, dönem bitiminden en az 24 saat önce iptal edilmezse otomatik yenilenir; Ayarlar > Apple Kimliği > Abonelikler'den yönetilir.
+Fiş tarama her zaman ücretsiz. Premium ile tüm fiyat geçmişi, aylık ve kategori raporları, gizli zam tespiti, maaş karşılaştırması, sınırsız kredi kartı ve kendi kategorilerin açılır. Aylık 49,99 TL veya yıllık 399,99 TL (7 gün ücretsiz deneme). Abonelik, dönem bitiminden en az 24 saat önce iptal edilmezse otomatik yenilenir; Ayarlar > Apple Kimliği > Abonelikler'den yönetilir.
 
 Gizlilik Politikası: """ + PRIVACY_URL + """
 Kullanım Koşulları: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
